@@ -249,6 +249,8 @@ const TRADUCCIONES_EN = {
     '{n} comentario': '{n} comment',
     '{n} comentarios': '{n} comments',
     'Comentar el partido': 'Comment on the match',
+    'Nuevo': 'New',
+    'Ver': 'View',
     'Ver y escribir comentarios': 'View and write comments',
     'ahora': 'now',
     'hace {n} min': '{n} min ago',

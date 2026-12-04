@@ -59,7 +59,9 @@ test('un jugador con el código comenta; sin él, no', async () => {
     assert.equal(d.comentarios[0].origen, undefined, 'no se expone la huella del remitente');
 
     const conteo = (await app.call('comentarios?action=getConteo&tipo=liga')).data;
-    assert.deepEqual(conteo.partidos[partido.id], { total: 1, ultimo_autor: 'Ana', ultimo_texto: '¡Partidazo! <b>vamos</b>' });
+    const { ultimo_en, ...resto } = conteo.partidos[partido.id];
+    assert.deepEqual(resto, { total: 1, ultimo_autor: 'Ana', ultimo_texto: '¡Partidazo! <b>vamos</b>' });
+    assert.equal(ultimo_en, d.comentarios[0].creado_en, 'ultimo_en es la fecha del último comentario');
 });
 
 test('5 códigos erróneos bloquean 15 minutos (sin afectar al login del administrador)', async () => {

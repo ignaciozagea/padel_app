@@ -54,12 +54,31 @@ function pintarZonasComentarios() {
             return;
         }
 
-        const ultimo = info
-            ? `<span class="ultimo"><strong>${escapeHtml(info.ultimo_autor)}:</strong> ${escapeHtml(info.ultimo_texto)}</span>`
-            : `<span class="ultimo vacio">${t('Comentar el partido')}</span>`;
+        // Sin comentarios: botón para empezar la conversación
+        if (!info) {
+            zona.innerHTML = `
+                <button class="btn-zona-comentarios sin-comentarios" onclick="abrirComentarios(${id})" aria-label="${t('Comentar el partido')}">
+                    ${icono('mensaje')}<span>${t('Comentar el partido')}</span>
+                </button>`;
+            return;
+        }
+
+        // Con comentarios: burbuja con el número, el último mensaje y cuándo se escribió.
+        // Los de las últimas 24 horas se marcan como nuevos.
+        const reciente = info.ultimo_en && Date.now() - info.ultimo_en < 24 * 60 * 60 * 1000;
         zona.innerHTML = `
-            <button class="btn-zona-comentarios" onclick="abrirComentarios(${id})" aria-label="${etiqueta}. ${t('Ver y escribir comentarios')}">
-                ${icono('mensaje')}${total ? `<span class="total">${total}</span>` : ''}${ultimo}
+            <button class="btn-zona-comentarios con-comentarios ${reciente ? 'reciente' : ''}" onclick="abrirComentarios(${id})"
+                    aria-label="${etiqueta}. ${t('Ver y escribir comentarios')}">
+                <span class="burbuja">${icono('mensaje')}<span class="total">${total}</span></span>
+                <span class="ultimo">
+                    <span class="ultimo-cabecera">
+                        <strong>${escapeHtml(info.ultimo_autor)}</strong>
+                        ${info.ultimo_en ? `<span class="cuando">${haceCuanto(info.ultimo_en)}</span>` : ''}
+                        ${reciente ? `<span class="nuevo">${t('Nuevo')}</span>` : ''}
+                    </span>
+                    <span class="ultimo-texto">${escapeHtml(info.ultimo_texto)}</span>
+                </span>
+                <span class="ver">${t('Ver')}${icono('desplegar')}</span>
             </button>`;
     });
 }
