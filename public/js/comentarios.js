@@ -1,5 +1,5 @@
 // ==================== COMENTARIOS EN LOS PARTIDOS ====================
-// Lo usa liga.js. Requiere api.js y ui.js.
+// Lo usa liga.js. Requiere i18n.js, api.js y ui.js.
 //
 //   iniciarComentarios('liga', id => 'Título del partido')   // una vez, al cargar la página
 //   zonaComentarios(id)               // hueco dentro de cada partido (con el último comentario)
@@ -45,7 +45,7 @@ function pintarZonasComentarios() {
             return;
         }
 
-        const etiqueta = `${total} comentario${total === 1 ? '' : 's'}`;
+        const etiqueta = total === 1 ? t('{n} comentario', { n: total }) : t('{n} comentarios', { n: total });
         if (zona.classList.contains('compacta')) {
             zona.innerHTML = `
                 <button class="btn-comentarios" onclick="abrirComentarios(${id})" title="${etiqueta}" aria-label="${etiqueta}">
@@ -56,9 +56,9 @@ function pintarZonasComentarios() {
 
         const ultimo = info
             ? `<span class="ultimo"><strong>${escapeHtml(info.ultimo_autor)}:</strong> ${escapeHtml(info.ultimo_texto)}</span>`
-            : `<span class="ultimo vacio">Comentar el partido</span>`;
+            : `<span class="ultimo vacio">${t('Comentar el partido')}</span>`;
         zona.innerHTML = `
-            <button class="btn-zona-comentarios" onclick="abrirComentarios(${id})" aria-label="${etiqueta}. Ver y escribir comentarios">
+            <button class="btn-zona-comentarios" onclick="abrirComentarios(${id})" aria-label="${etiqueta}. ${t('Ver y escribir comentarios')}">
                 ${icono('mensaje')}${total ? `<span class="total">${total}</span>` : ''}${ultimo}
             </button>`;
     });
@@ -67,12 +67,12 @@ function pintarZonasComentarios() {
 // ---------- Ventana con la conversación de un partido ----------
 function haceCuanto(ms) {
     const segundos = Math.round((Date.now() - ms) / 1000);
-    if (segundos < 60) return 'ahora';
+    if (segundos < 60) return t('ahora');
     const min = Math.round(segundos / 60);
-    if (min < 60) return `hace ${min} min`;
+    if (min < 60) return t('hace {n} min', { n: min });
     const horas = Math.round(min / 60);
-    if (horas < 24) return `hace ${horas} h`;
-    return new Date(ms).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    if (horas < 24) return t('hace {n} h', { n: horas });
+    return new Date(ms).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 function leerComentarista() {
@@ -88,15 +88,15 @@ function guardarComentarista(datos) {
 }
 
 async function abrirComentarios(partidoId) {
-    const titulo = comentariosEstado.tituloDe?.(partidoId) || 'Comentarios';
+    const titulo = comentariosEstado.tituloDe?.(partidoId) || t('Comentarios');
     await abrirVentana({
         titulo,
         iconoTitulo: 'mensaje',
         ancho: 560,
         html: `
-            <div class="comentarios-lista" aria-live="polite"><p class="info-text">Cargando…</p></div>
+            <div class="comentarios-lista" aria-live="polite"><p class="info-text">${t('Cargando…')}</p></div>
             <div class="comentarios-formulario"></div>`,
-        botones: [{ texto: 'Cerrar', valor: null }],
+        botones: [{ texto: t('Cerrar'), valor: null }],
         alAbrir: ventana => {
             pintarFormularioComentario(ventana, partidoId);
             cargarHilo(ventana, partidoId);
@@ -122,13 +122,13 @@ async function cargarHilo(ventana, partidoId) {
                     <div class="comentario-cabecera">
                         ${avatar(c.autor, { tam: 'sm' })}
                         <strong>${escapeHtml(c.autor)}</strong>
-                        <span class="fecha" title="${new Date(c.creado_en).toLocaleString('es-ES')}">${haceCuanto(c.creado_en)}</span>
-                        ${esAdmin() ? `<button class="btn-ico peligro" title="Borrar comentario" aria-label="Borrar comentario"
+                        <span class="fecha" title="${new Date(c.creado_en).toLocaleString(LOCALE)}">${haceCuanto(c.creado_en)}</span>
+                        ${esAdmin() ? `<button class="btn-ico peligro" title="${t('Borrar comentario')}" aria-label="${t('Borrar comentario')}"
                                                data-borrar="${Number(c.id)}">${icono('papelera')}</button>` : ''}
                     </div>
                     <p class="comentario-texto"></p>
                 </div>`).join('')
-            : '<p class="info-text" style="margin: 0;">Todavía no hay comentarios.</p>';
+            : `<p class="info-text" style="margin: 0;">${t('Todavía no hay comentarios.')}</p>`;
 
         // El texto se pone como texto (no HTML): así nunca se interpreta lo que escriba nadie
         lista.querySelectorAll('.comentario-texto').forEach((p, i) => { p.textContent = comentarios[i].texto; });
@@ -138,7 +138,7 @@ async function cargarHilo(ventana, partidoId) {
         lista.scrollTop = lista.scrollHeight;
     } catch (error) {
         console.error('Error cargando comentarios:', error);
-        lista.innerHTML = '<p class="info-text" style="color: #f87171; margin: 0;">No se han podido cargar los comentarios.</p>';
+        lista.innerHTML = `<p class="info-text" style="color: #f87171; margin: 0;">${t('No se han podido cargar los comentarios.')}</p>`;
     }
 }
 
@@ -146,7 +146,7 @@ function pintarFormularioComentario(ventana, partidoId) {
     const zona = ventana.querySelector('.comentarios-formulario');
     const admin = esAdmin();
     if (!comentariosEstado.activos && !admin) {
-        zona.innerHTML = '<p class="info-text" style="margin-bottom: 0;">Los comentarios están desactivados.</p>';
+        zona.innerHTML = `<p class="info-text" style="margin-bottom: 0;">${t('Los comentarios están desactivados.')}</p>`;
         return;
     }
 
@@ -154,16 +154,16 @@ function pintarFormularioComentario(ventana, partidoId) {
     zona.innerHTML = `
         <form class="form-comentario" novalidate>
             <div class="form-comentario-fila">
-                <input class="ui-input" name="autor" placeholder="Tu nombre" maxlength="40" autocomplete="nickname" aria-label="Tu nombre">
-                ${admin ? '' : `<input class="ui-input" name="codigo" type="password" placeholder="Código de jugadores" maxlength="40"
-                                       autocomplete="off" aria-label="Código de jugadores">`}
+                <input class="ui-input" name="autor" placeholder="${t('Tu nombre')}" maxlength="40" autocomplete="nickname" aria-label="${t('Tu nombre')}">
+                ${admin ? '' : `<input class="ui-input" name="codigo" type="password" placeholder="${t('Código de jugadores')}" maxlength="40"
+                                       autocomplete="off" aria-label="${t('Código de jugadores')}">`}
             </div>
-            <textarea class="ui-input" name="texto" rows="3" maxlength="500" placeholder="Escribe un comentario…" aria-label="Comentario"></textarea>
+            <textarea class="ui-input" name="texto" rows="3" maxlength="500" placeholder="${t('Escribe un comentario…')}" aria-label="${t('Comentario')}"></textarea>
             <div class="form-comentario-pie">
                 <span class="contador">0/500</span>
-                <button type="submit" class="btn btn-primary btn-sm">${icono('mensaje')}Publicar</button>
+                <button type="submit" class="btn btn-primary btn-sm">${icono('mensaje')}${t('Publicar')}</button>
             </div>
-            ${admin ? '<p class="info-text" style="margin: 0;">Como administrador puedes comentar sin código.</p>' : ''}
+            ${admin ? `<p class="info-text" style="margin: 0;">${t('Como administrador puedes comentar sin código.')}</p>` : ''}
         </form>`;
 
     const form = zona.querySelector('form');
@@ -190,9 +190,9 @@ async function publicarComentario(ventana, partidoId, form) {
     const autor = form.autor.value.trim();
     const texto = form.texto.value.trim();
     const codigo = form.codigo ? form.codigo.value.trim() : undefined;
-    if (!autor) { notificar('Escribe tu nombre', 'error'); form.autor.focus(); return; }
-    if (form.codigo && !codigo) { notificar('Escribe el código de jugadores (está en el grupo)', 'error'); form.codigo.focus(); return; }
-    if (!texto) { notificar('Escribe el comentario', 'error'); form.texto.focus(); return; }
+    if (!autor) { notificar(t('Escribe tu nombre'), 'error'); form.autor.focus(); return; }
+    if (form.codigo && !codigo) { notificar(t('Escribe el código de jugadores (está en el grupo)'), 'error'); form.codigo.focus(); return; }
+    if (!texto) { notificar(t('Escribe el comentario'), 'error'); form.texto.focus(); return; }
 
     const boton = form.querySelector('button[type="submit"]');
     boton.disabled = true;
@@ -205,27 +205,27 @@ async function publicarComentario(ventana, partidoId, form) {
             guardarComentarista(codigo === undefined ? { autor } : { autor, codigo });
             form.texto.value = '';
             form.querySelector('.contador').textContent = '0/500';
-            notificar('Comentario publicado');
+            notificar(t('Comentario publicado'));
             await cargarHilo(ventana, partidoId);
         } else {
-            if (/código/i.test(data.error || '') && form.codigo) {
+            if (/código|code/i.test(data.error || '') && form.codigo) {   // el error ya viene traducido
                 guardarComentarista({ codigo: '' });
                 form.codigo.value = '';
                 form.codigo.focus();
             }
-            notificar(data.error || 'No se ha podido publicar', 'error');
+            notificar(data.error || t('No se ha podido publicar'), 'error');
         }
     } catch (error) {
         console.error('Error:', error);
-        notificar('Error de conexión con el servidor', 'error');
+        notificar(t('Error de conexión con el servidor'), 'error');
     } finally {
         boton.disabled = false;
     }
 }
 
 async function borrarComentario(ventana, partidoId, id) {
-    if (!await confirmar('¿Borrar este comentario?', { titulo: 'Borrar comentario', textoAceptar: 'Borrar', iconoAceptar: 'papelera', peligro: true })) return;
-    if (await enviarAccion('/api/comentarios?action=borrarComentario', { id }, { ok: 'Comentario borrado', error: 'No se ha podido borrar' })) {
+    if (!await confirmar(t('¿Borrar este comentario?'), { titulo: t('Borrar comentario'), textoAceptar: t('Borrar'), iconoAceptar: 'papelera', peligro: true })) return;
+    if (await enviarAccion('/api/comentarios?action=borrarComentario', { id }, { ok: t('Comentario borrado'), error: t('No se ha podido borrar') })) {
         await cargarHilo(ventana, partidoId);
     }
 }

@@ -1,6 +1,6 @@
 // ==================== COMPONENTES DE INTERFAZ COMPARTIDOS ====================
 // Avisos, ventanas de confirmación/texto, indicador de carga y ventana de compartir.
-// Requiere js/api.js (escapeHtml) cargado antes.
+// Requiere js/i18n.js (t) y js/api.js (escapeHtml) cargados antes.
 
 // ---------- Iconos (img/iconos.svg) ----------
 // Devuelve el HTML de un icono del juego de iconos de la app, p. ej. icono('trofeo')
@@ -39,7 +39,7 @@ function notificar(mensaje, tipo = 'ok') {
     const iconoTipo = { ok: 'check-circulo', error: 'alerta', info: 'info' }[tipo] || 'info';
     aviso.innerHTML = `${icono(iconoTipo, 'ui-aviso-ico')}<span class="ui-aviso-texto"></span>`;
     aviso.querySelector('.ui-aviso-texto').textContent = sinEmojiInicial(mensaje);
-    aviso.title = 'Cerrar';
+    aviso.title = t('Cerrar');
 
     const quitar = () => {
         aviso.classList.add('ui-saliendo');
@@ -61,7 +61,7 @@ function notificar(mensaje, tipo = 'ok') {
 // botones: [{ texto, icono, clase, valor, alPulsar(ventana) }]; valor puede ser una función (ventana) => valor.
 // iconoTitulo: icono junto al título. Si alPulsar devuelve false, la ventana no se cierra.
 // Escape o clic fuera -> null.
-function abrirVentana({ titulo, iconoTitulo, html = '', botones = [{ texto: 'Cerrar', valor: null }], ancho = 480, alAbrir } = {}) {
+function abrirVentana({ titulo, iconoTitulo, html = '', botones = [{ texto: t('Cerrar'), valor: null }], ancho = 480, alAbrir } = {}) {
     return new Promise(resolve => {
         const fondo = document.createElement('div');
         fondo.className = 'ui-fondo';
@@ -73,7 +73,7 @@ function abrirVentana({ titulo, iconoTitulo, html = '', botones = [{ texto: 'Cer
         ventana.innerHTML = `
             <div class="ui-ventana-cabecera">
                 <h3 class="ui-titulo">${iconoTitulo ? icono(iconoTitulo) : ''}<span></span></h3>
-                <button class="ui-cerrar" aria-label="Cerrar">${icono('cerrar')}</button>
+                <button class="ui-cerrar" aria-label="${t('Cerrar')}">${icono('cerrar')}</button>
             </div>
             <div class="ui-cuerpo">${html}</div>
             <div class="ui-botones"></div>
@@ -117,13 +117,13 @@ function abrirVentana({ titulo, iconoTitulo, html = '', botones = [{ texto: 'Cer
 }
 
 // Sustituye a confirm(): devuelve true/false
-async function confirmar(mensaje, { titulo = 'Confirmar', iconoTitulo, textoAceptar = 'Aceptar', iconoAceptar, peligro = false } = {}) {
+async function confirmar(mensaje, { titulo = t('Confirmar'), iconoTitulo, textoAceptar = t('Aceptar'), iconoAceptar, peligro = false } = {}) {
     const r = await abrirVentana({
         titulo,
         iconoTitulo: iconoTitulo || (peligro ? 'alerta' : 'info'),
         html: `<p class="ui-mensaje">${escapeHtml(mensaje)}</p>`,
         botones: [
-            { texto: 'Cancelar', valor: false },
+            { texto: t('Cancelar'), valor: false },
             { texto: textoAceptar, icono: iconoAceptar, clase: peligro ? 'btn-danger' : 'btn-primary', valor: true }
         ]
     });
@@ -131,7 +131,7 @@ async function confirmar(mensaje, { titulo = 'Confirmar', iconoTitulo, textoAcep
 }
 
 // Sustituye a prompt(): devuelve el texto (sin espacios sobrantes) o null si se cancela
-async function pedirTexto(mensaje, valorInicial = '', { titulo = 'Introduce un valor', iconoTitulo = 'editar', textoAceptar = 'Guardar' } = {}) {
+async function pedirTexto(mensaje, valorInicial = '', { titulo = t('Introduce un valor'), iconoTitulo = 'editar', textoAceptar = t('Guardar') } = {}) {
     const r = await abrirVentana({
         titulo,
         iconoTitulo,
@@ -140,7 +140,7 @@ async function pedirTexto(mensaje, valorInicial = '', { titulo = 'Introduce un v
             <input id="ui-campo-texto" class="ui-input" type="text" maxlength="60" autocomplete="off">
         `,
         botones: [
-            { texto: 'Cancelar', valor: null },
+            { texto: t('Cancelar'), valor: null },
             { texto: textoAceptar, clase: 'btn-primary', valor: v => v.querySelector('input').value.trim() }
         ],
         alAbrir: v => {
@@ -232,10 +232,10 @@ async function copiarAlPortapapeles(texto) {
 function compartirTexto(titulo, texto) {
     const botones = [
         {
-            texto: 'Copiar', icono: 'copiar',
+            texto: t('Copiar'), icono: 'copiar',
             alPulsar: async () => {
-                if (await copiarAlPortapapeles(texto)) notificar('Copiado al portapapeles');
-                else notificar('No se ha podido copiar el texto', 'error');
+                if (await copiarAlPortapapeles(texto)) notificar(t('Copiado al portapapeles'));
+                else notificar(t('No se ha podido copiar el texto'), 'error');
             }
         },
         {
@@ -246,7 +246,7 @@ function compartirTexto(titulo, texto) {
     ];
     if (navigator.share) {
         botones.push({
-            texto: 'Más opciones', icono: 'mas-opciones',
+            texto: t('Más opciones'), icono: 'mas-opciones',
             clase: 'btn-primary',
             alPulsar: async () => {
                 try { await navigator.share({ title: titulo, text: texto }); } catch { return false; }
@@ -321,10 +321,10 @@ async function prepararFoto(archivo, lado = 256) {
 async function gestionarFoto({ tipo, id, nombre, fotoV }) {
     let cambiado = false;
     let preparada = null;
-    const quien = tipo === 'pareja' ? 'la pareja' : 'el jugador';
+    const quien = tipo === 'pareja' ? t('la pareja') : t('el jugador');
 
     await abrirVentana({
-        titulo: `Foto de ${nombre}`,
+        titulo: t('Foto de {nombre}', { nombre }),
         iconoTitulo: 'camara',
         ancho: 420,
         html: `
@@ -332,23 +332,22 @@ async function gestionarFoto({ tipo, id, nombre, fotoV }) {
                 <div class="foto-vista">${avatar(nombre, { tipo, id, fotoV, tam: 'xl' })}</div>
                 <input type="file" accept="image/*" class="foto-archivo" hidden>
                 <div class="foto-botones">
-                    <button type="button" class="btn btn-secondary btn-sm foto-elegir">${icono('camara')}Elegir foto</button>
-                    <button type="button" class="btn btn-danger btn-sm foto-quitar" ${fotoV ? '' : 'hidden'}>${icono('papelera')}Quitar foto</button>
+                    <button type="button" class="btn btn-secondary btn-sm foto-elegir">${icono('camara')}${t('Elegir foto')}</button>
+                    <button type="button" class="btn btn-danger btn-sm foto-quitar" ${fotoV ? '' : 'hidden'}>${icono('papelera')}${t('Quitar foto')}</button>
                 </div>
-                <p class="info-text" style="margin: 0;">Se recorta en cuadrado y se reduce automáticamente.
-                    La web es pública: sube la foto solo si ${quien} está de acuerdo.</p>
+                <p class="info-text" style="margin: 0;">${t('Se recorta en cuadrado y se reduce automáticamente. La web es pública: sube la foto solo si {quien} está de acuerdo.', { quien })}</p>
             </div>`,
         botones: [
-            { texto: 'Cancelar', valor: null },
+            { texto: t('Cancelar'), valor: null },
             {
-                texto: 'Guardar foto', icono: 'check', clase: 'btn-primary',
+                texto: t('Guardar foto'), icono: 'check', clase: 'btn-primary',
                 alPulsar: async () => {
                     if (!preparada) {
-                        notificar('Elige primero una foto', 'error');
+                        notificar(t('Elige primero una foto'), 'error');
                         return false;
                     }
                     const ok = await enviarAccion('/api/fotos?action=subir', { tipo, id, imagen: preparada }, {
-                        ok: 'Foto guardada', error: 'No se ha podido guardar la foto'
+                        ok: t('Foto guardada'), error: t('No se ha podido guardar la foto')
                     });
                     if (!ok) return false;
                     cambiado = true;
@@ -364,16 +363,16 @@ async function gestionarFoto({ tipo, id, nombre, fotoV }) {
                 if (!elegido) return;
                 try {
                     preparada = await prepararFoto(elegido);
-                    vista.innerHTML = `<span class="avatar avatar-xl"><img src="${preparada}" alt="Vista previa de la foto"></span>`;
+                    vista.innerHTML = `<span class="avatar avatar-xl"><img src="${preparada}" alt="${t('Vista previa de la foto')}"></span>`;
                 } catch (error) {
                     console.error('Error preparando la foto:', error);
                     preparada = null;
-                    notificar('No se ha podido leer esa imagen. Prueba con otra (JPG o PNG).', 'error');
+                    notificar(t('No se ha podido leer esa imagen. Prueba con otra (JPG o PNG).'), 'error');
                 }
             });
             ventana.querySelector('.foto-quitar').addEventListener('click', async () => {
-                if (!await confirmar(`¿Quitar la foto de ${nombre}?`, { titulo: 'Quitar foto', textoAceptar: 'Quitar', iconoAceptar: 'papelera', peligro: true })) return;
-                const ok = await enviarAccion('/api/fotos?action=borrar', { tipo, id }, { ok: 'Foto quitada', error: 'No se ha podido quitar' });
+                if (!await confirmar(t('¿Quitar la foto de {nombre}?', { nombre }), { titulo: t('Quitar foto'), textoAceptar: t('Quitar'), iconoAceptar: 'papelera', peligro: true })) return;
+                const ok = await enviarAccion('/api/fotos?action=borrar', { tipo, id }, { ok: t('Foto quitada'), error: t('No se ha podido quitar') });
                 if (ok) {
                     cambiado = true;
                     preparada = null;

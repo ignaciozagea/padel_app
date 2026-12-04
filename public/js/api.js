@@ -1,5 +1,5 @@
 // ==================== UTILIDADES COMPARTIDAS ====================
-// Sesión de administrador, llamadas a la API y validación de resultados.
+// Sesión de administrador, llamadas a la API y validación de resultados. Requiere js/i18n.js (t).
 
 const AUTH_KEY = 'adminToken';
 
@@ -55,23 +55,25 @@ async function apiFetch(url, { method = 'GET', body, autenticar = true } = {}) {
         try {
             data = await response.json();
         } catch {
-            data = { success: false, error: `Respuesta no válida del servidor (${response.status})` };
+            data = { success: false, error: t('Respuesta no válida del servidor ({status})', { status: response.status }) };
         }
     } finally {
         if (conIndicador) indicarCarga(-1, bloquear);
     }
+    // El servidor responde en español: se traduce aquí al idioma elegido (js/i18n.js)
+    if (data && data.error) data.error = traducirServidor(data.error);
 
     // Sin conexión, el service worker devuelve la última copia guardada (ver /sw.js)
     if (response.headers.get('X-Sin-Conexion') && !avisoSinConexionMostrado && typeof notificar === 'function') {
         avisoSinConexionMostrado = true;
-        notificar('📴 Sin conexión: se muestran los últimos datos guardados', 'info');
+        notificar(t('📴 Sin conexión: se muestran los últimos datos guardados'), 'info');
     }
 
     if (response.status === 401 && token) {
         sessionStorage.removeItem(AUTH_KEY);
-        if (typeof notificar === 'function') notificar('⚠️ Tu sesión ha caducado. Vuelve a iniciar sesión.', 'error');
+        if (typeof notificar === 'function') notificar(t('⚠️ Tu sesión ha caducado. Vuelve a iniciar sesión.'), 'error');
         setTimeout(() => { window.location.href = 'index.html'; }, 1500);
-        return { success: false, error: 'Tu sesión ha caducado', sesionCaducada: true };
+        return { success: false, error: t('Tu sesión ha caducado'), sesionCaducada: true };
     }
     return data;
 }
@@ -80,7 +82,7 @@ async function apiFetch(url, { method = 'GET', body, autenticar = true } = {}) {
 // El aviso de éxito se muestra cuando terminan también las recargas que haga quien llama
 // (p. ej. volver a pedir la lista), así coincide con lo que se ve en pantalla.
 // Devuelve la respuesta si ha ido bien, o null si ha fallado.
-async function enviarAccion(url, body, { ok, error = 'Error' } = {}) {
+async function enviarAccion(url, body, { ok, error = t('Error') } = {}) {
     try {
         const data = await apiFetch(url, { method: 'POST', body });
         if (data.success) {
@@ -90,10 +92,10 @@ async function enviarAccion(url, body, { ok, error = 'Error' } = {}) {
             }
             return data;
         }
-        if (!data.sesionCaducada) notificar(`❌ ${error}: ${data.error || 'Error desconocido'}`, 'error');
+        if (!data.sesionCaducada) notificar(`❌ ${error}: ${data.error || t('Error desconocido')}`, 'error');
     } catch (e) {
         console.error('Error:', e);
-        notificar('❌ Error de conexión con el servidor', 'error');
+        notificar(t('❌ Error de conexión con el servidor'), 'error');
     }
     return null;
 }
@@ -126,15 +128,15 @@ function validarResultado(sets, { superTiebreak = false } = {}) {
         const maximo = i === 2 && superTiebreak ? 30 : 7;
         const fuera = v => v !== null && (!Number.isInteger(v) || v < 0 || v > maximo);
         if (fuera(sets[i][0]) || fuera(sets[i][1])) {
-            return { error: `❌ Valor no válido en el set ${i + 1} (entre 0 y ${maximo})` };
+            return { error: t('❌ Valor no válido en el set {n} (entre 0 y {max})', { n: i + 1, max: maximo }) };
         }
     }
     for (let i = 0; i < 2; i++) {
-        if (sets[i][0] === null || sets[i][1] === null) return { error: `❌ Completa el set ${i + 1}` };
-        if (sets[i][0] === sets[i][1]) return { error: `❌ El set ${i + 1} no puede quedar empatado` };
+        if (sets[i][0] === null || sets[i][1] === null) return { error: t('❌ Completa el set {n}', { n: i + 1 }) };
+        if (sets[i][0] === sets[i][1]) return { error: t('❌ El set {n} no puede quedar empatado', { n: i + 1 }) };
     }
     if ((sets[2][0] === null) !== (sets[2][1] === null)) {
-        return { error: '❌ Completa los dos valores del set 3' };
+        return { error: t('❌ Completa los dos valores del set 3') };
     }
     const haySet3 = sets[2][0] !== null;
     for (let i = 0; i < (haySet3 ? 3 : 2); i++) {
@@ -142,10 +144,10 @@ function validarResultado(sets, { superTiebreak = false } = {}) {
         if (a === b) continue; // el empate se avisa más abajo
         if (i === 2 && superTiebreak) {
             if (!superTiebreakValido(a, b)) {
-                return { error: `❌ El súper tie-break (${a}-${b}) no es válido: se gana a 10 puntos con 2 de diferencia (10-8, 11-9, 12-10...)` };
+                return { error: t('❌ El súper tie-break ({a}-{b}) no es válido: se gana a 10 puntos con 2 de diferencia (10-8, 11-9, 12-10...)', { a, b }) };
             }
         } else if (!setValido(a, b)) {
-            return { error: `❌ El set ${i + 1} (${a}-${b}) no es válido: debe ser 6-0 a 6-4, 7-5 o 7-6` };
+            return { error: t('❌ El set {n} ({a}-{b}) no es válido: debe ser 6-0 a 6-4, 7-5 o 7-6', { n: i + 1, a, b }) };
         }
     }
 
@@ -154,11 +156,11 @@ function validarResultado(sets, { superTiebreak = false } = {}) {
     for (let i = 0; i < 2; i++) sets[i][0] > sets[i][1] ? setsLocal++ : setsVisitante++;
 
     if (setsLocal === 1) {
-        if (!haySet3) return { error: '❌ Con 1-1 en sets hay que indicar el resultado del set 3' };
-        if (sets[2][0] === sets[2][1]) return { error: '❌ El set 3 no puede quedar empatado' };
+        if (!haySet3) return { error: t('❌ Con 1-1 en sets hay que indicar el resultado del set 3') };
+        if (sets[2][0] === sets[2][1]) return { error: t('❌ El set 3 no puede quedar empatado') };
         sets[2][0] > sets[2][1] ? setsLocal++ : setsVisitante++;
     } else if (haySet3) {
-        return { error: '❌ No se juega set 3 si un equipo ha ganado los dos primeros' };
+        return { error: t('❌ No se juega set 3 si un equipo ha ganado los dos primeros') };
     }
     return { setsLocal, setsVisitante, haySet3 };
 }
