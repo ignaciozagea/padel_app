@@ -4,19 +4,18 @@ import { crearApp } from './helpers/d1.js';
 
 const L = 'femenino';
 
-// Liga con un partido y, opcionalmente, el código de jugadores configurado
-async function preparar({ codigo = 'Padel2026' } = {}) {
+// Liga con un partido
+async function preparar() {
     const app = crearApp();
     await app.login();
     await app.post('liga?action=addEquipo', { liga: L, nombre: 'A' });
     await app.post('liga?action=addEquipo', { liga: L, nombre: 'B' });
     await app.post('liga?action=generarCalendario', { liga: L });
     const partido = Object.values((await app.call(`liga?action=getCalendario&liga=${L}`)).data).flat()[0];
-    if (codigo) await app.post('comentarios?action=configurarCodigo', { codigo });
     return { app, partido };
 }
 
-// Comentario de un jugador (sin token de administrador)
+// Comentario de cualquier persona (sin token de administrador)
 async function comentarComoJugador(app, datos, ip = '20.0.0.1') {
     const token = app.getToken();
     app.setToken(null);
@@ -28,25 +27,12 @@ async function comentarComoJugador(app, datos, ip = '20.0.0.1') {
 const comentarios = async (app, tipo, id) =>
     (await app.call(`comentarios?action=getComentarios&tipo=${tipo}&partido=${id}`)).data;
 
-test('sin código configurado los comentarios están desactivados', async () => {
-    const { app, partido } = await preparar({ codigo: '' });
-    const conteo = (await app.call('comentarios?action=getConteo&tipo=liga')).data;
-    assert.equal(conteo.activos, false);
-    const r = await comentarComoJugador(app, { tipo: 'liga', partido_id: partido.id, autor: 'Ana', texto: 'Hola', codigo: 'x' });
-    assert.equal(r.status, 403);
-    assert.match(r.error, /no están activados/);
-});
-
-test('un jugador con el código comenta; sin él, no', async () => {
+test('cualquier persona puede comentar, sin código ni sesión', async () => {
     const { app, partido } = await preparar();
-    const base = { tipo: 'liga', partido_id: partido.id, autor: '  Ana  ', texto: '¡Partidazo! <b>vamos</b>' };
+    const conteoVacio = (await app.call('comentarios?action=getConteo&tipo=liga')).data;
+    assert.equal(conteoVacio.activos, true, 'los comentarios están siempre abiertos');
 
-    const malo = await comentarComoJugador(app, { ...base, codigo: 'otro' });
-    assert.equal(malo.status, 403);
-    assert.match(malo.error, /incorrecto \(4 intentos restantes\)/);
-
-    // El código no distingue mayúsculas y se recortan los espacios
-    const ok = await comentarComoJugador(app, { ...base, codigo: ' padel2026 ' });
+    const ok = await comentarComoJugador(app, { tipo: 'liga', partido_id: partido.id, autor: '  Ana  ', texto: '¡Partidazo! <b>vamos</b>' });
     assert.equal(ok.success, true);
     assert.equal(ok.comentario.autor, 'Ana');
 
@@ -64,22 +50,15 @@ test('un jugador con el código comenta; sin él, no', async () => {
     assert.equal(ultimo_en, d.comentarios[0].creado_en, 'ultimo_en es la fecha del último comentario');
 });
 
-test('5 códigos erróneos bloquean 15 minutos (sin afectar al login del administrador)', async () => {
+test('una versión antigua de la web que envía el código también puede comentar', async () => {
     const { app, partido } = await preparar();
-    const datos = { tipo: 'liga', partido_id: partido.id, autor: 'X', texto: 'spam', codigo: 'mal' };
-    for (let i = 0; i < 4; i++) assert.equal((await comentarComoJugador(app, datos, '30.0.0.1')).status, 403);
-    assert.equal((await comentarComoJugador(app, datos, '30.0.0.1')).status, 429);
-    // Bloqueado aunque ahora ponga el código bueno; otra IP sí puede
-    assert.equal((await comentarComoJugador(app, { ...datos, codigo: 'Padel2026' }, '30.0.0.1')).status, 429);
-    assert.equal((await comentarComoJugador(app, { ...datos, codigo: 'Padel2026' }, '30.0.0.2')).success, true);
-    // El bloqueo de comentarios no bloquea el login desde esa IP
-    const login = await app.call('login', { method: 'POST', body: { password: 'secreto-de-test' }, ip: '30.0.0.1' });
-    assert.equal(login.success, true);
+    const r = await comentarComoJugador(app, { tipo: 'liga', partido_id: partido.id, autor: 'Bea', texto: 'Hola', codigo: 'lo-que-sea' });
+    assert.equal(r.success, true);
 });
 
 test('límite de comentarios seguidos por persona', async () => {
     const { app, partido } = await preparar();
-    const datos = { tipo: 'liga', partido_id: partido.id, autor: 'Ana', codigo: 'Padel2026' };
+    const datos = { tipo: 'liga', partido_id: partido.id, autor: 'Ana' };
     for (let i = 1; i <= 10; i++) {
         assert.equal((await comentarComoJugador(app, { ...datos, texto: `mensaje ${i}` }, '40.0.0.1')).success, true);
     }
@@ -87,11 +66,14 @@ test('límite de comentarios seguidos por persona', async () => {
     assert.equal(r.status, 429);
     // Otra persona puede seguir comentando
     assert.equal((await comentarComoJugador(app, { ...datos, texto: 'hola' }, '40.0.0.2')).success, true);
+    // El límite de comentarios no bloquea el login desde esa IP
+    const login = await app.call('login', { method: 'POST', body: { password: 'secreto-de-test' }, ip: '40.0.0.1' });
+    assert.equal(login.success, true);
 });
 
 test('validaciones: nombre, texto, partido y tipo', async () => {
     const { app, partido } = await preparar();
-    const ok = { tipo: 'liga', partido_id: partido.id, autor: 'Ana', texto: 'Hola', codigo: 'Padel2026' };
+    const ok = { tipo: 'liga', partido_id: partido.id, autor: 'Ana', texto: 'Hola' };
     assert.equal((await comentarComoJugador(app, { ...ok, autor: '   ' })).status, 400);
     assert.equal((await comentarComoJugador(app, { ...ok, texto: '' })).status, 400);
     assert.equal((await comentarComoJugador(app, { ...ok, texto: 'x'.repeat(501) })).status, 400);
@@ -103,32 +85,26 @@ test('validaciones: nombre, texto, partido y tipo', async () => {
     assert.equal((await comentarComoJugador(app, { ...ok, texto: 'a\n\n\n\n\nb' })).comentario.texto, 'a\n\nb');
 });
 
-test('administración: código, borrar y comentar sin código', async () => {
-    const { app, partido } = await preparar({ codigo: '' });
-    // Solo el administrador ve y cambia el código
-    assert.equal((await app.post('comentarios?action=configurarCodigo', { codigo: 'abc' })).status, 400, 'mínimo 4 caracteres');
-    assert.equal((await app.post('comentarios?action=configurarCodigo', { codigo: 'Grupo-Jueves' })).activos, true);
-    assert.equal((await app.post('comentarios?action=getCodigo')).codigo, 'Grupo-Jueves');
+test('administración: el administrador comenta sin límite y borra comentarios', async () => {
+    const { app, partido } = await preparar();
+    // Ya no hay código de jugadores
+    assert.equal((await app.post('comentarios?action=getCodigo')).status, 400);
+    assert.equal((await app.post('comentarios?action=configurarCodigo', { codigo: 'Grupo-Jueves' })).status, 400);
 
-    // El administrador comenta sin código
     const r = await app.post('comentarios?action=comentar', { tipo: 'liga', partido_id: partido.id, autor: 'Organización', texto: 'Se juega a las 19:00' });
     assert.equal(r.success, true);
     assert.equal((await app.post('comentarios?action=borrarComentario', { id: r.comentario.id })).success, true);
     assert.equal((await comentarios(app, 'liga', partido.id)).comentarios.length, 0);
     assert.equal((await app.post('comentarios?action=borrarComentario', { id: r.comentario.id })).status, 404);
 
-    // Código vacío = desactivar
-    assert.equal((await app.post('comentarios?action=configurarCodigo', { codigo: '' })).activos, false);
-
+    // Sin sesión no se puede borrar
     app.setToken(null);
-    assert.equal((await app.post('comentarios?action=getCodigo')).status, 401);
-    assert.equal((await app.post('comentarios?action=configurarCodigo', { codigo: 'hackeo' })).status, 401);
     assert.equal((await app.post('comentarios?action=borrarComentario', { id: 1 })).status, 401);
 });
 
 test('al desaparecer los partidos se borran sus comentarios', async () => {
     const { app, partido } = await preparar();
-    const comentar = (tipo, id) => comentarComoJugador(app, { tipo, partido_id: id, autor: 'Ana', texto: 'hola', codigo: 'Padel2026' });
+    const comentar = (tipo, id) => comentarComoJugador(app, { tipo, partido_id: id, autor: 'Ana', texto: 'hola' });
     const total = () => app.sqlite.prepare('SELECT tipo, COUNT(*) n FROM comentarios GROUP BY tipo').all()
         .reduce((o, f) => ({ ...o, [f.tipo]: f.n }), {});
 

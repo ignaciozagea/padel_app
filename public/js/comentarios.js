@@ -6,8 +6,9 @@
 //   zonaComentarios(id, { compacta })  // solo un botón con el número (cuadro del torneo)
 //   pintarZonasComentarios()          // después de pintar los partidos
 
-const CLAVE_COMENTARISTA = 'padelgo.comentarista';   // nombre y código guardados en este dispositivo
-const comentariosEstado = { tipo: null, activos: false, partidos: {}, tituloDe: null };
+// Cualquiera puede comentar escribiendo su nombre (el servidor limita los envíos seguidos de cada persona)
+const CLAVE_COMENTARISTA = 'padelgo.comentarista';   // nombre guardado en este dispositivo
+const comentariosEstado = { tipo: null, partidos: {}, tituloDe: null };
 
 async function iniciarComentarios(tipo, tituloDe) {
     comentariosEstado.tipo = tipo;
@@ -19,7 +20,6 @@ async function cargarConteoComentarios() {
     try {
         const data = await apiFetch(`/api/comentarios?action=getConteo&tipo=${comentariosEstado.tipo}`);
         if (data.success) {
-            comentariosEstado.activos = data.data.activos;
             comentariosEstado.partidos = data.data.partidos;
         }
     } catch (error) {
@@ -38,12 +38,6 @@ function pintarZonasComentarios() {
         const id = Number(zona.dataset.partido);
         const info = comentariosEstado.partidos[id];
         const total = info?.total || 0;
-
-        // Desactivados y sin comentarios: no se muestra nada (salvo al administrador, que puede escribir)
-        if (!comentariosEstado.activos && !total && !esAdmin()) {
-            zona.innerHTML = '';
-            return;
-        }
 
         const etiqueta = total === 1 ? t('{n} comentario', { n: total }) : t('{n} comentarios', { n: total });
         if (zona.classList.contains('compacta')) {
@@ -103,7 +97,8 @@ function leerComentarista() {
 }
 
 function guardarComentarista(datos) {
-    localStorage.setItem(CLAVE_COMENTARISTA, JSON.stringify({ ...leerComentarista(), ...datos }));
+    // Solo el nombre (las versiones anteriores guardaban también un código, que ya no existe)
+    localStorage.setItem(CLAVE_COMENTARISTA, JSON.stringify({ autor: datos.autor }));
 }
 
 async function abrirComentarios(partidoId) {
@@ -130,10 +125,6 @@ async function cargarHilo(ventana, partidoId) {
     try {
         const data = await apiFetch(`/api/comentarios?action=getComentarios&tipo=${comentariosEstado.tipo}&partido=${Number(partidoId)}`);
         if (!data.success) throw new Error(data.error);
-        const anterior = comentariosEstado.activos;
-        comentariosEstado.activos = data.data.activos;
-        if (anterior !== comentariosEstado.activos) pintarFormularioComentario(ventana, partidoId);
-
         const comentarios = data.data.comentarios;
         lista.innerHTML = comentarios.length
             ? comentarios.map(c => `
@@ -163,31 +154,21 @@ async function cargarHilo(ventana, partidoId) {
 
 function pintarFormularioComentario(ventana, partidoId) {
     const zona = ventana.querySelector('.comentarios-formulario');
-    const admin = esAdmin();
-    if (!comentariosEstado.activos && !admin) {
-        zona.innerHTML = `<p class="info-text" style="margin-bottom: 0;">${t('Los comentarios están desactivados.')}</p>`;
-        return;
-    }
-
     const guardado = leerComentarista();
     zona.innerHTML = `
         <form class="form-comentario" novalidate>
             <div class="form-comentario-fila">
                 <input class="ui-input" name="autor" placeholder="${t('Tu nombre')}" maxlength="40" autocomplete="nickname" aria-label="${t('Tu nombre')}">
-                ${admin ? '' : `<input class="ui-input" name="codigo" type="password" placeholder="${t('Código de jugadores')}" maxlength="40"
-                                       autocomplete="off" aria-label="${t('Código de jugadores')}">`}
             </div>
             <textarea class="ui-input" name="texto" rows="3" maxlength="500" placeholder="${t('Escribe un comentario…')}" aria-label="${t('Comentario')}"></textarea>
             <div class="form-comentario-pie">
                 <span class="contador">0/500</span>
                 <button type="submit" class="btn btn-primary btn-sm">${icono('mensaje')}${t('Publicar')}</button>
             </div>
-            ${admin ? `<p class="info-text" style="margin: 0;">${t('Como administrador puedes comentar sin código.')}</p>` : ''}
         </form>`;
 
     const form = zona.querySelector('form');
     form.autor.value = guardado.autor || '';
-    if (form.codigo) form.codigo.value = guardado.codigo || '';
     const contador = form.querySelector('.contador');
     form.texto.addEventListener('input', () => { contador.textContent = `${form.texto.value.length}/500`; });
     // Ctrl/Cmd + Enter publica
@@ -201,16 +182,14 @@ function pintarFormularioComentario(ventana, partidoId) {
         e.preventDefault();
         publicarComentario(ventana, partidoId, form);
     });
-    // Si ya conocemos el nombre (y el código), el cursor va directo al comentario
-    if (form.autor.value && (!form.codigo || form.codigo.value)) setTimeout(() => form.texto.focus(), 0);
+    // Si ya conocemos el nombre, el cursor va directo al comentario
+    if (form.autor.value) setTimeout(() => form.texto.focus(), 0);
 }
 
 async function publicarComentario(ventana, partidoId, form) {
     const autor = form.autor.value.trim();
     const texto = form.texto.value.trim();
-    const codigo = form.codigo ? form.codigo.value.trim() : undefined;
     if (!autor) { notificar(t('Escribe tu nombre'), 'error'); form.autor.focus(); return; }
-    if (form.codigo && !codigo) { notificar(t('Escribe el código de jugadores (está en el grupo)'), 'error'); form.codigo.focus(); return; }
     if (!texto) { notificar(t('Escribe el comentario'), 'error'); form.texto.focus(); return; }
 
     const boton = form.querySelector('button[type="submit"]');
@@ -218,20 +197,15 @@ async function publicarComentario(ventana, partidoId, form) {
     try {
         const data = await apiFetch('/api/comentarios?action=comentar', {
             method: 'POST',
-            body: { tipo: comentariosEstado.tipo, partido_id: partidoId, autor, texto, codigo }
+            body: { tipo: comentariosEstado.tipo, partido_id: partidoId, autor, texto }
         });
         if (data.success) {
-            guardarComentarista(codigo === undefined ? { autor } : { autor, codigo });
+            guardarComentarista({ autor });
             form.texto.value = '';
             form.querySelector('.contador').textContent = '0/500';
             notificar(t('Comentario publicado'));
             await cargarHilo(ventana, partidoId);
         } else {
-            if (/código|code/i.test(data.error || '') && form.codigo) {   // el error ya viene traducido
-                guardarComentarista({ codigo: '' });
-                form.codigo.value = '';
-                form.codigo.focus();
-            }
             notificar(data.error || t('No se ha podido publicar'), 'error');
         }
     } catch (error) {
