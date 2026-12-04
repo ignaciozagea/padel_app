@@ -5,13 +5,14 @@
 // la copia guardada solo se usa sin conexión. Así nunca se mezcla HTML nuevo con JS antiguo
 // tras un despliegue. Las peticiones POST (guardar cambios) no pasan por la caché.
 
-const VERSION = 'padel-go-v10';
+const VERSION = 'padel-go-v11';
 
 // Lo mínimo para que la app abra sin conexión
 const PRECARGA = [
     '/',
     '/clasificacion',
     '/calendario',
+    '/historial',
     '/css/base.css',
     '/css/index.css',
     '/css/liga.css',
@@ -22,6 +23,7 @@ const PRECARGA = [
     '/js/index.js',
     '/js/liga.js',
     '/js/comentarios.js',
+    '/js/historial.js',
     '/manifest.webmanifest',
     '/img/iconos.svg',
     '/img/icons/icon-192.png',

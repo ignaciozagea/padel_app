@@ -14,7 +14,7 @@
 
 Aplicación web para llevar una **liga de pádel en la que las parejas cambian cada jornada**: cada jugador puntúa por su cuenta y, en cada grupo de 4 de la clasificación, el 1º y el 3º juegan contra el 2º y el 4º.
 
-> La web tiene tres páginas: la portada, **Clasificación** (`/clasificacion`: la tabla y, para el administrador, los jugadores) y **Calendario** (`/calendario`: las jornadas con sus partidos y resultados y, para el administrador, generar, deshacer o resetear jornadas). La liga por parejas y el torneo se han quitado de la web; su API y sus datos se conservan en el servidor. Las direcciones antiguas `/liga`, `/individual` y `/torneo` redirigen (`public/_redirects`).
+> La web tiene cuatro páginas: la portada, **Clasificación** (`/clasificacion`: la tabla y, para el administrador, los jugadores), **Calendario** (`/calendario`: las jornadas con sus partidos y resultados y, para el administrador, generar, deshacer, archivar o resetear jornadas) e **Historial** (`/historial`: las ligas archivadas). La liga por parejas y el torneo se han quitado de la web; su API y sus datos se conservan en el servidor. Las direcciones antiguas `/liga`, `/individual` y `/torneo` redirigen (`public/_redirects`).
 
 El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless en **Cloudflare Pages Functions** con base de datos **Cloudflare D1** (SQLite).
 <br>
@@ -29,6 +29,7 @@ El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless 
 - ✅ **Fotos y avatares**: El administrador pone una foto a cada jugador; el móvil la recorta y la reduce (256 px, unos 10-40 KB) antes de subirla. Sin foto se muestran las iniciales en un círculo de color
 - ✅ **Comentarios en cada partido**: Cualquier persona que entre puede comentar escribiendo solo su nombre (como mucho 10 comentarios cada 10 minutos por persona, para evitar abusos). Cada partido muestra el número de comentarios y el último, y marca los recientes; el administrador puede borrarlos
 - ✅ **Ficha de cada jugador**: Estadísticas, partidos jugados y pendientes
+- ✅ **Historial de ligas**: Al terminar una liga, el administrador la archiva con un nombre: se guardan la clasificación final y todos los resultados (con los nombres de ese momento) y las jornadas se vacían para empezar otra con los mismos jugadores. La página Historial muestra el podio de cada liga y, al pulsarla, la clasificación final y los resultados por jornada
 - ✅ **Compartir por WhatsApp**: Clasificación, jornadas y fichas en texto listo para pegar (o copiar)
 - ✅ **Ajustes en la portada**: El botón del engranaje abre el idioma, el acceso de administrador y las instrucciones para instalar la app
 - ✅ **Español e inglés**: El idioma se elige en los ajustes y se guarda en el dispositivo. Los textos del código pasan por `t()` (`public/js/i18n.js`); los errores del servidor se traducen en el navegador. Un test comprueba que no falta ninguna traducción
@@ -83,6 +84,7 @@ padel_app/
 |   ├──📄 index.html          # Portada (ajustes: acceso de administrador e instalar la app)
 |   ├──📄 clasificacion.html  # Clasificación y, para el administrador, los jugadores
 |   ├──📄 calendario.html     # Jornadas, partidos y resultados, y su gestión
+|   ├──📄 historial.html      # Ligas archivadas: podio, clasificación final y resultados
 |   ├──📄 _redirects          # Redirige las direcciones antiguas (/individual, /torneo)
 |   ├──📁 js/
 |   |   ├──📄 i18n.js         # Idioma: diccionario español → inglés y t()
@@ -90,6 +92,7 @@ padel_app/
 |   |   ├──📄 ui.js           # Iconos, avisos, ventanas, carga y compartir (compartido)
 |   |   ├──📄 index.js
 |   |   ├──📄 liga.js         # Lógica de la liga (la usan clasificación y calendario)
+|   |   ├──📄 historial.js    # Historial de ligas
 |   |   └──📄 comentarios.js  # Comentarios en los partidos
 |   ├──📁 css/
 |   |   ├──📄 base.css        # Diseño común: barra de navegación, tarjetas, botones, iconos
@@ -114,7 +117,8 @@ padel_app/
 |   ├──📄 0007_nombres_ligas_sin_emoji.sql
 |   ├──📄 0008_liga_individual.sql
 |   ├──📄 0009_comentarios.sql
-|   └──📄 0010_fotos.sql
+|   ├──📄 0010_fotos.sql
+|   └──📄 0011_historial_ligas.sql
 |
 ├──📁 docs/capturas/          # Capturas de pantalla del README (no se publican)
 ├──📁 tests/                  # Tests automáticos (node:test + SQLite en memoria)
@@ -138,6 +142,7 @@ El esquema se gestiona con las migraciones de la carpeta [`migrations/`](migrati
 | `individual_jugadores` | Jugadores de la liga individual y su orden inicial |
 | `individual_partidos` | Partidos de la liga individual (cuatro jugadores por partido) |
 | `individual_config` | Opciones de la liga individual (súper tie-break) |
+| `individual_historial` | Ligas archivadas: podio, y la clasificación final y los partidos en JSON |
 | `comentarios` | Comentarios de los partidos (de la liga, la liga individual y el torneo) |
 | `ajustes` | Ajustes generales (antes guardaba el código para comentar, que ya no se usa) |
 | `fotos` | Fotos de las parejas y los jugadores (JPEG 256x256 en base64) |
@@ -158,8 +163,8 @@ Todas las rutas devuelven JSON con la forma `{ success, data?, error? }`.
 | `/api/liga` | `getLigas`, `getEquipos`, `getCalendario` | GET | ❌ |
 | `/api/liga` | `crearLiga`, `renombrarLiga`, `eliminarLiga`, `configurarLiga`, `addEquipo`, `renameEquipo`, `deleteEquipo`, `generarCalendario`, `guardarResultado`, `anularResultado`, `resetLiga` | POST | ✅ |
 | `/api/torneo` | `getTorneo` (con `&id=` para un torneo del historial), `getHistorial` | GET | ❌ |
-| `/api/individual` | `getEstado` (jugadores, clasificación y jornadas) | GET | ❌ |
-| `/api/individual` | `addJugador`, `renameJugador`, `deleteJugador`, `ordenarJugadores`, `generarJornada`, `deshacerJornada`, `guardarResultado`, `anularResultado`, `resetIndividual`, `configurar` | POST | ✅ |
+| `/api/individual` | `getEstado` (jugadores, clasificación y jornadas), `getHistorial`, `getLigaArchivada` (con `&id=`) | GET | ❌ |
+| `/api/individual` | `addJugador`, `renameJugador`, `deleteJugador`, `ordenarJugadores`, `generarJornada`, `deshacerJornada`, `guardarResultado`, `anularResultado`, `resetIndividual`, `configurar`, `archivarLiga`, `borrarLigaArchivada` | POST | ✅ |
 | `/api/comentarios` | `getConteo` (número y último comentario de cada partido), `getComentarios` | GET | ❌ |
 | `/api/comentarios` | `comentar` (cualquiera, con límite de envíos seguidos; sin límite para el administrador) | POST | — |
 | `/api/comentarios` | `borrarComentario` | POST | ✅ |

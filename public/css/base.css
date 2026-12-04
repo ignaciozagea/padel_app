@@ -382,3 +382,8 @@ body {
 .set-inputs input[type="number"]::-webkit-inner-spin-button,
 .set-inputs input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
+/* Con cuatro secciones, en móviles estrechos el menú muestra solo el texto */
+@media (max-width: 480px) {
+    .menu a { gap: 0; padding: 0.5rem 0.2rem; font-size: 0.8rem; }
+    .menu a .ico { display: none; }
+}
