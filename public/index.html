@@ -85,12 +85,16 @@
             </div>
         </div>
 
-        <!-- Solo aparece si el navegador permite instalar la web como app (js/index.js) -->
+        <!-- Solo aparece si el navegador permite instalar la web como app, o en iPhone/iPad con los pasos (js/index.js) -->
         <div class="admin-section" id="installSection" style="display: none;">
             <p><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#movil"></use></svg>Lleva Pádel GO en tu móvil</p>
             <button class="btn btn-secondary" id="installAppBtn">
                 <svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#instalar"></use></svg> Instalar app
             </button>
+            <p id="installIos" style="display: none;">
+                Pulsa <svg class="ico" aria-label="Compartir"><use href="/img/iconos.svg#compartir-ios"></use></svg>
+                <strong>Compartir</strong> en Safari y elige <strong>«Añadir a pantalla de inicio»</strong>.
+            </p>
         </div>
     </main>
 </div>
