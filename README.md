@@ -14,7 +14,7 @@
 
 Aplicación web para llevar una **liga de pádel en la que las parejas cambian cada jornada**: cada jugador puntúa por su cuenta y, en cada grupo de 4 de la clasificación, el 1º y el 3º juegan contra el 2º y el 4º.
 
-> La web solo tiene la portada y la página **Liga** (`/liga`, antes "Liga individual" en `/individual`). La liga por parejas y el torneo se han quitado de la web; su API y sus datos se conservan en el servidor. Las direcciones antiguas `/individual` y `/torneo` redirigen (`public/_redirects`).
+> La web tiene tres páginas: la portada, **Clasificación** (`/clasificacion`: la tabla y, para el administrador, los jugadores) y **Calendario** (`/calendario`: las jornadas con sus partidos y resultados y, para el administrador, generar, deshacer o resetear jornadas). La liga por parejas y el torneo se han quitado de la web; su API y sus datos se conservan en el servidor. Las direcciones antiguas `/liga`, `/individual` y `/torneo` redirigen (`public/_redirects`).
 
 El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless en **Cloudflare Pages Functions** con base de datos **Cloudflare D1** (SQLite).
 <br>
@@ -81,20 +81,21 @@ padel_app/
 |
 ├──📁 public/                 # Lo único que se publica como web estática
 |   ├──📄 index.html          # Portada (ajustes: acceso de administrador e instalar la app)
-|   ├──📄 liga.html           # La liga: clasificación, jornadas y gestión
+|   ├──📄 clasificacion.html  # Clasificación y, para el administrador, los jugadores
+|   ├──📄 calendario.html     # Jornadas, partidos y resultados, y su gestión
 |   ├──📄 _redirects          # Redirige las direcciones antiguas (/individual, /torneo)
 |   ├──📁 js/
 |   |   ├──📄 i18n.js         # Idioma: diccionario español → inglés y t()
 |   |   ├──📄 api.js          # Sesión, llamadas a la API y validación (compartido)
 |   |   ├──📄 ui.js           # Iconos, avisos, ventanas, carga y compartir (compartido)
 |   |   ├──📄 index.js
-|   |   ├──📄 liga.js
+|   |   ├──📄 liga.js         # Lógica de la liga (la usan clasificación y calendario)
 |   |   └──📄 comentarios.js  # Comentarios en los partidos
 |   ├──📁 css/
 |   |   ├──📄 base.css        # Diseño común: barra de navegación, tarjetas, botones, iconos
 |   |   ├──📄 comun.css       # Avisos, ventanas, ficha de pareja
 |   |   ├──📄 index.css
-|   |   └──📄 liga.css
+|   |   └──📄 liga.css        # Estilos de clasificación y calendario
 |   ├──📁 img/                # iconos.svg (iconos de la interfaz) e icons/ (iconos de la app)
 |   ├──📄 manifest.webmanifest # Datos para instalar la web como app
 |   └──📄 sw.js               # Service worker: funcionamiento sin conexión

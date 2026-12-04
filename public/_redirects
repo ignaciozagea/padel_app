@@ -1,5 +1,7 @@
-# Direcciones antiguas: la liga individual ahora es /liga y el torneo ya no existe
-/individual       /liga  301
-/individual.html  /liga  301
+# Direcciones antiguas: la liga (antes "liga individual") es ahora /clasificacion y /calendario; el torneo ya no existe
+/liga             /clasificacion  301
+/liga.html        /clasificacion  301
+/individual       /clasificacion  301
+/individual.html  /clasificacion  301
 /torneo           /      301
 /torneo.html      /      301

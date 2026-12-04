@@ -16,6 +16,7 @@
     { "src": "/img/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Liga", "short_name": "Liga", "url": "/liga", "icons": [{ "src": "/img/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Clasificación", "short_name": "Clasificación", "url": "/clasificacion", "icons": [{ "src": "/img/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Calendario", "short_name": "Calendario", "url": "/calendario", "icons": [{ "src": "/img/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

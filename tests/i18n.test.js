@@ -50,7 +50,7 @@ test('cada t("...") del código tiene traducción con las mismas variables', () 
 test('los textos fijos del HTML tienen traducción', () => {
     // Nombres propios y símbolos que se dejan igual en los dos idiomas
     const igual = new Set(['Pádel GO', 'Android', 'Chrome', 'Safari', '.', '⋮', 'Español', 'English']);
-    for (const pagina of ['index.html', 'liga.html']) {
+    for (const pagina of ['index.html', 'clasificacion.html', 'calendario.html']) {
         const html = leer(pagina).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<!--[\s\S]*?-->/g, '');
         const textos = html.split(/<[^>]+>/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
         const atributos = [...html.matchAll(/\s(?:title|aria-label|placeholder)="([^"]+)"/g)].map(m => m[1]);

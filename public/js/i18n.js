@@ -32,12 +32,15 @@ const TRADUCCIONES_EN = {
     // --- Páginas: títulos y barra superior ---
     'Pádel GO · Liga de pádel': 'Pádel GO · Padel league',
     'Clasificación, jornadas y resultados de la liga de pádel': 'Standings, rounds and results of the padel league',
-    'Liga · Pádel GO': 'League · Pádel GO',
-    'Liga de pádel: parejas nuevas cada jornada según la clasificación': 'Padel league: new partners every round based on the standings',
+    'Clasificación · Pádel GO': 'Standings · Pádel GO',
+    'Clasificación de la liga de pádel: cada jornada cambian las parejas según la clasificación': 'Padel league standings: partners change every round based on the standings',
+    'Calendario · Pádel GO': 'Calendar · Pádel GO',
+    'Calendario de la liga de pádel: jornadas, partidos y resultados': 'Padel league calendar: rounds, matches and results',
     'Pádel GO, inicio': 'Pádel GO, home',
     'Secciones': 'Sections',
     'Inicio': 'Home',
     'Liga': 'League',
+    'Calendario': 'Calendar',
     'Ajustes': 'Settings',
     'Administrador': 'Administrator',
     'Salir': 'Log out',
@@ -46,7 +49,6 @@ const TRADUCCIONES_EN = {
     'Liga de pádel': 'Padel league',
     'Clasificación, jornadas y resultados de la liga. Cada jornada cambian las parejas según la clasificación':
         'Standings, rounds and results of the league. Partners change every round based on the standings',
-    'Ver la liga': 'View the league',
 
     // --- Ajustes ---
     'Cerrar ajustes': 'Close settings',
@@ -89,12 +91,14 @@ const TRADUCCIONES_EN = {
     '👋 Sesión cerrada': '👋 Logged out',
     '✅ Pádel GO instalada': '✅ Pádel GO installed',
 
-    // --- Página de la liga ---
+    // --- Páginas de la liga: clasificación y calendario ---
+    'Jornadas, partidos y resultados. Pulsa en un jugador para ver su ficha.': 'Rounds, matches and results. Tap a player to see their profile.',
     'Cada jornada cambian las parejas según la clasificación: en cada grupo de 4, el 1º y el 3º juegan contra el 2º y el 4º':
         'Partners change every round based on the standings: in each group of 4, 1st and 3rd play against 2nd and 4th',
     'Jugadores': 'Players',
     'Nombre del jugador': 'Player name',
     'Jornadas': 'Rounds',
+    'Gestionar jornadas': 'Manage rounds',
     'Empezar liga': 'Start league',
     'Deshacer última jornada': 'Undo last round',
     'Resetear liga': 'Reset league',
