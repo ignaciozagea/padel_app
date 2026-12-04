@@ -34,7 +34,9 @@
     // Título de la ventana de comentarios de un partido
     function tituloPartido(id) {
         const p = estado?.partidos.find(x => x.id === id);
-        return p ? `${p.local1}/${p.local2} vs ${p.visitante1}/${p.visitante2} · Jornada ${p.jornada}` : 'Comentarios';
+        return p
+            ? t('{local} vs {visitante} · Jornada {j}', { local: `${p.local1}/${p.local2}`, visitante: `${p.visitante1}/${p.visitante2}`, j: p.jornada })
+            : t('Comentarios');
     }
 
     async function cargar() {
@@ -47,7 +49,7 @@
         } catch (error) {
             console.error('Error cargando la liga:', error);
             document.getElementById('standingsContainer').innerHTML =
-                '<p class="info-text" style="color: #f87171;">Error de conexión con el servidor</p>';
+                `<p class="info-text" style="color: #f87171;">${t('Error de conexión con el servidor')}</p>`;
         }
     }
 
@@ -68,33 +70,33 @@
 
         if (jugadores.length === 0) {
             lista.innerHTML = '';
-            info.textContent = 'Añade a los jugadores y ordénalos: ese orden decide las parejas de la jornada 1.';
+            info.textContent = t('Añade a los jugadores y ordénalos: ese orden decide las parejas de la jornada 1.');
             return;
         }
 
         lista.innerHTML = jugadores.map((j, i) => `
             <li>
-                <span class="num">${i + 1}º</span>
+                <span class="num">${ordinal(i + 1)}</span>
                 <span class="nombre-jugador con-avatar">${avatarJugador(j.id, j.nombre, 'xs')}<span>${escapeHtml(j.nombre)}</span></span>
                 ${bloqueado ? '' : `
-                    <button class="btn-ico" title="Subir" aria-label="Subir a ${escapeHtml(j.nombre)}" ${i === 0 ? 'disabled' : ''}
+                    <button class="btn-ico" title="${t('Subir')}" aria-label="${t('Subir a {nombre}', { nombre: escapeHtml(j.nombre) })}" ${i === 0 ? 'disabled' : ''}
                             onclick="moverJugador(${Number(j.id)}, -1)">${icono('subir')}</button>
-                    <button class="btn-ico" title="Bajar" aria-label="Bajar a ${escapeHtml(j.nombre)}" ${i === jugadores.length - 1 ? 'disabled' : ''}
+                    <button class="btn-ico" title="${t('Bajar')}" aria-label="${t('Bajar a {nombre}', { nombre: escapeHtml(j.nombre) })}" ${i === jugadores.length - 1 ? 'disabled' : ''}
                             onclick="moverJugador(${Number(j.id)}, 1)">${icono('desplegar')}</button>`}
-                <button class="btn-ico" title="Foto" aria-label="Foto de ${escapeHtml(j.nombre)}" onclick="fotoJugador(${Number(j.id)})">${icono('camara')}</button>
-                <button class="btn-ico" title="Cambiar nombre" aria-label="Cambiar nombre" onclick="renombrarJugador(${Number(j.id)})">${icono('editar')}</button>
-                ${bloqueado ? '' : `<button class="btn-ico peligro" title="Eliminar" aria-label="Eliminar a ${escapeHtml(j.nombre)}" onclick="eliminarJugador(${Number(j.id)})">${icono('papelera')}</button>`}
+                <button class="btn-ico" title="${t('Foto')}" aria-label="${t('Foto de {nombre}', { nombre: escapeHtml(j.nombre) })}" onclick="fotoJugador(${Number(j.id)})">${icono('camara')}</button>
+                <button class="btn-ico" title="${t('Cambiar nombre')}" aria-label="${t('Cambiar nombre')}" onclick="renombrarJugador(${Number(j.id)})">${icono('editar')}</button>
+                ${bloqueado ? '' : `<button class="btn-ico peligro" title="${t('Eliminar')}" aria-label="${t('Eliminar a {nombre}', { nombre: escapeHtml(j.nombre) })}" onclick="eliminarJugador(${Number(j.id)})">${icono('papelera')}</button>`}
             </li>
         `).join('');
 
         const n = jugadores.length;
         if (bloqueado) {
-            info.textContent = `${n} jugadores. La liga ya ha empezado: para cambiar jugadores u orden hay que resetearla.`;
+            info.textContent = t('{n} jugadores. La liga ya ha empezado: para cambiar jugadores u orden hay que resetearla.', { n });
         } else if (n >= 4 && n % 4 === 0) {
-            info.textContent = `${n} jugadores: listo para empezar. El orden de la lista decide las parejas de la jornada 1.`;
+            info.textContent = t('{n} jugadores: listo para empezar. El orden de la lista decide las parejas de la jornada 1.', { n });
         } else {
             const faltan = 4 - (n % 4);
-            info.textContent = `${n} jugadores. Tienen que ser múltiplo de 4: faltan ${faltan} para llegar a ${n + faltan}.`;
+            info.textContent = t('{n} jugadores. Tienen que ser múltiplo de 4: faltan {faltan} para llegar a {total}.', { n, faltan, total: n + faltan });
         }
     }
 
@@ -102,10 +104,10 @@
         const input = document.getElementById('playerName');
         const nombre = input.value.trim();
         if (!nombre) {
-            notificar('Escribe el nombre del jugador', 'error');
+            notificar(t('Escribe el nombre del jugador'), 'error');
             return;
         }
-        if (await enviarAccion(url('addJugador'), { nombre }, { ok: `"${nombre}" añadido`, error: 'Error al añadir' })) {
+        if (await enviarAccion(url('addJugador'), { nombre }, { ok: t('"{nombre}" añadido', { nombre }), error: t('Error al añadir') })) {
             input.value = '';
             input.focus();
             await cargar();
@@ -118,7 +120,7 @@
         const destino = i + delta;
         if (i < 0 || destino < 0 || destino >= ids.length) return;
         [ids[i], ids[destino]] = [ids[destino], ids[i]];
-        if (await enviarAccion(url('ordenarJugadores'), { ids }, { error: 'Error al ordenar' })) {
+        if (await enviarAccion(url('ordenarJugadores'), { ids }, { error: t('Error al ordenar') })) {
             await cargar();
         }
     }
@@ -126,33 +128,33 @@
     async function renombrarJugador(id) {
         const jugador = estado.jugadores.find(j => j.id === id);
         if (!jugador) return;
-        const nombre = await pedirTexto('Nuevo nombre del jugador:', jugador.nombre, { titulo: 'Cambiar nombre' });
+        const nombre = await pedirTexto(t('Nuevo nombre del jugador:'), jugador.nombre, { titulo: t('Cambiar nombre') });
         if (!nombre || nombre === jugador.nombre) return;
-        if (await enviarAccion(url('renameJugador'), { id, nombre }, { ok: `Ahora se llama "${nombre}"`, error: 'Error al renombrar' })) {
+        if (await enviarAccion(url('renameJugador'), { id, nombre }, { ok: t('Ahora se llama "{nombre}"', { nombre }), error: t('Error al renombrar') })) {
             await cargar();
         }
     }
 
     async function eliminarJugador(id) {
         const jugador = estado.jugadores.find(j => j.id === id);
-        if (!await confirmar(`¿Eliminar a "${jugador?.nombre}" de la liga?`, {
-            titulo: 'Eliminar jugador', textoAceptar: 'Eliminar', iconoAceptar: 'papelera', peligro: true
+        if (!await confirmar(t('¿Eliminar a "{nombre}" de la liga?', { nombre: jugador?.nombre }), {
+            titulo: t('Eliminar jugador'), textoAceptar: t('Eliminar'), iconoAceptar: 'papelera', peligro: true
         })) return;
-        if (await enviarAccion(url('deleteJugador'), { id }, { ok: 'Jugador eliminado', error: 'Error al eliminar' })) {
+        if (await enviarAccion(url('deleteJugador'), { id }, { ok: t('Jugador eliminado'), error: t('Error al eliminar') })) {
             await cargar();
         }
     }
 
     // ==================== JORNADAS (administración) ====================
     function mostrarPanelJornadas() {
-        const progreso = estado.empezada ? `Jornada ${estado.jornadaActual} de ${estado.totalJornadas}` : 'Sin empezar';
-        document.getElementById('progresoLiga').textContent = estado.terminada ? 'Liga terminada' : progreso;
+        const progreso = estado.empezada ? t('Jornada {j} de {total}', { j: estado.jornadaActual, total: estado.totalJornadas }) : t('Sin empezar');
+        document.getElementById('progresoLiga').textContent = estado.terminada ? t('Liga terminada') : progreso;
         if (!isAdmin) return;
 
         const n = estado.jugadores.length;
         const siguiente = estado.jornadaActual + 1;
         const boton = document.getElementById('generateRoundBtn');
-        boton.querySelector('span').textContent = estado.empezada ? `Generar jornada ${siguiente}` : 'Empezar liga (jornada 1)';
+        boton.querySelector('span').textContent = estado.empezada ? t('Generar jornada {n}', { n: siguiente }) : t('Empezar liga (jornada 1)');
         boton.disabled = !estado.puedeGenerar;
         boton.style.display = estado.terminada ? 'none' : '';
         document.getElementById('undoRoundBtn').style.display = estado.empezada ? '' : 'none';
@@ -161,28 +163,28 @@
         let titulo;
         let detalle = '';
         if (estado.terminada) {
-            titulo = `Liga terminada (${estado.totalJornadas} jornadas)`;
-            detalle = 'Para empezar otra con los mismos jugadores, resetéala.';
+            titulo = t('Liga terminada ({n} jornadas)', { n: estado.totalJornadas });
+            detalle = t('Para empezar otra con los mismos jugadores, resetéala.');
         } else if (!estado.empezada) {
-            titulo = 'Sin empezar';
-            detalle = `Liga de ${estado.totalJornadas} jornadas.`;
+            titulo = t('Sin empezar');
+            detalle = t('Liga de {n} jornadas.', { n: estado.totalJornadas });
         } else {
-            titulo = `Jornada ${estado.jornadaActual} de ${estado.totalJornadas}`;
+            titulo = t('Jornada {j} de {total}', { j: estado.jornadaActual, total: estado.totalJornadas });
         }
         document.getElementById('estadoLiga').innerHTML = `${escapeHtml(titulo)}${detalle ? `<small>${escapeHtml(detalle)}</small>` : ''}`;
 
         let pista = '';
         if (!estado.puedeGenerar && !estado.terminada) {
             if (!estado.empezada) {
-                pista = n < 4 ? 'Hacen falta al menos 4 jugadores.' : `Hacen falta 4, 8, 12, 16… jugadores (ahora hay ${n}).`;
+                pista = n < 4 ? t('Hacen falta al menos 4 jugadores.') : t('Hacen falta 4, 8, 12, 16… jugadores (ahora hay {n}).', { n });
             } else {
                 const pendientes = estado.partidos.filter(p => p.jornada === estado.jornadaActual && !p.completado).length;
                 pista = pendientes === 1
-                    ? `Para generar la jornada ${siguiente} falta 1 resultado de la jornada ${estado.jornadaActual}.`
-                    : `Para generar la jornada ${siguiente} faltan ${pendientes} resultados de la jornada ${estado.jornadaActual}.`;
+                    ? t('Para generar la jornada {siguiente} falta 1 resultado de la jornada {actual}.', { siguiente, actual: estado.jornadaActual })
+                    : t('Para generar la jornada {siguiente} faltan {n} resultados de la jornada {actual}.', { siguiente, n: pendientes, actual: estado.jornadaActual });
             }
         } else if (estado.puedeGenerar && estado.empezada) {
-            pista = `La jornada ${siguiente} se formará con la clasificación actual.`;
+            pista = t('La jornada {n} se formará con la clasificación actual.', { n: siguiente });
         }
         document.getElementById('generateHint').textContent = pista;
     }
@@ -190,11 +192,11 @@
     async function generarJornada() {
         const siguiente = estado.jornadaActual + 1;
         const texto = estado.empezada
-            ? `Se formarán las parejas de la jornada ${siguiente} con la clasificación actual. Después ya no se podrán corregir los resultados de la jornada ${estado.jornadaActual}.`
-            : `Se formarán las parejas de la jornada 1 con el orden de la lista de jugadores. Después ya no se podrán añadir, quitar ni reordenar jugadores.`;
-        if (!await confirmar(texto, { titulo: `Generar jornada ${siguiente}`, iconoTitulo: 'calendario', textoAceptar: 'Generar' })) return;
+            ? t('Se formarán las parejas de la jornada {siguiente} con la clasificación actual. Después ya no se podrán corregir los resultados de la jornada {actual}.', { siguiente, actual: estado.jornadaActual })
+            : t('Se formarán las parejas de la jornada 1 con el orden de la lista de jugadores. Después ya no se podrán añadir, quitar ni reordenar jugadores.');
+        if (!await confirmar(texto, { titulo: t('Generar jornada {n}', { n: siguiente }), iconoTitulo: 'calendario', textoAceptar: t('Generar') })) return;
 
-        const data = await enviarAccion(url('generarJornada'), {}, { ok: `Jornada ${siguiente} generada`, error: 'Error al generar la jornada' });
+        const data = await enviarAccion(url('generarJornada'), {}, { ok: t('Jornada {n} generada', { n: siguiente }), error: t('Error al generar la jornada') });
         if (data) {
             jornadasAbiertas.set(data.jornada, true);
             await cargar();
@@ -203,19 +205,19 @@
 
     async function deshacerJornada() {
         const j = estado.jornadaActual;
-        if (!await confirmar(`¿Borrar la jornada ${j}? Solo se puede si todavía no tiene resultados.`, {
-            titulo: 'Deshacer jornada', iconoTitulo: 'volver', textoAceptar: 'Borrar jornada', peligro: true
+        if (!await confirmar(t('¿Borrar la jornada {n}? Solo se puede si todavía no tiene resultados.', { n: j }), {
+            titulo: t('Deshacer jornada'), iconoTitulo: 'volver', textoAceptar: t('Borrar jornada'), peligro: true
         })) return;
-        if (await enviarAccion(url('deshacerJornada'), {}, { ok: `Jornada ${j} borrada`, error: 'No se ha podido deshacer' })) {
+        if (await enviarAccion(url('deshacerJornada'), {}, { ok: t('Jornada {n} borrada', { n: j }), error: t('No se ha podido deshacer') })) {
             await cargar();
         }
     }
 
     async function resetear() {
-        if (!await confirmar('¿Resetear la liga?\nSe borrarán todas las jornadas y resultados. Los jugadores y su orden se conservan.', {
-            titulo: 'Resetear liga', iconoTitulo: 'reiniciar', textoAceptar: 'Resetear', peligro: true
+        if (!await confirmar(t('¿Resetear la liga?\nSe borrarán todas las jornadas y resultados. Los jugadores y su orden se conservan.'), {
+            titulo: t('Resetear liga'), iconoTitulo: 'reiniciar', textoAceptar: t('Resetear'), peligro: true
         })) return;
-        if (await enviarAccion(url('resetIndividual'), {}, { ok: 'Liga reseteada', error: 'Error al resetear' })) {
+        if (await enviarAccion(url('resetIndividual'), {}, { ok: t('Liga reseteada'), error: t('Error al resetear') })) {
             editando.clear();
             jornadasAbiertas.clear();
             await cargar();
@@ -225,8 +227,8 @@
     async function cambiarSuperTiebreak(e) {
         const activar = e.target.checked;
         const ok = await enviarAccion(url('configurar'), { super_tiebreak: activar }, {
-            ok: activar ? 'El tercer set será un súper tie-break' : 'El tercer set vuelve a ser un set normal',
-            error: 'Error al cambiar la opción'
+            ok: activar ? t('El tercer set será un súper tie-break') : t('El tercer set vuelve a ser un set normal'),
+            error: t('Error al cambiar la opción')
         });
         if (!ok) {
             e.target.checked = !activar;
@@ -246,7 +248,7 @@
         const tabla = estado.clasificacion;
 
         if (tabla.length === 0) {
-            container.innerHTML = '<p class="info-text">Todavía no hay jugadores inscritos.</p>';
+            container.innerHTML = `<p class="info-text">${t('Todavía no hay jugadores inscritos.')}</p>`;
             return;
         }
 
@@ -254,15 +256,15 @@
         container.innerHTML = `
             <div class="standings-wrapper"><table class="standings-table">
                 <thead><tr>
-                    <th>#</th><th>Jugador</th><th title="Partidos jugados">PJ</th><th title="Partidos ganados">PG</th>
-                    <th title="Perdidos 2-1">PP1</th><th title="Perdidos 2-0">PP0</th>
-                    <th title="Diferencia de sets">DS</th><th title="Diferencia de juegos">DJ</th><th>Pts</th>
+                    <th>#</th><th>${t('Jugador')}</th><th title="${t('Partidos jugados')}">${t('PJ')}</th><th title="${t('Partidos ganados')}">${t('PG')}</th>
+                    <th title="${t('Perdidos 2-1')}">${t('PP1')}</th><th title="${t('Perdidos 2-0')}">${t('PP0')}</th>
+                    <th title="${t('Diferencia de sets')}">${t('DS')}</th><th title="${t('Diferencia de juegos')}">${t('DJ')}</th><th>Pts</th>
                 </tr></thead>
                 <tbody>
                     ${tabla.map((j, idx) => `
                         <tr>
                             <td><span class="pos ${idx < 3 && estado.empezada ? `pos-${idx + 1}` : ''}">${idx + 1}</span></td>
-                            <td><span class="con-avatar">${avatarJugador(j.id, j.nombre, 'sm')}<button class="ui-enlace" title="Ver partidos" onclick="verJugador(${Number(j.id)})">${escapeHtml(j.nombre)}</button></span></td>
+                            <td><span class="con-avatar">${avatarJugador(j.id, j.nombre, 'sm')}<button class="ui-enlace" title="${t('Ver partidos')}" onclick="verJugador(${Number(j.id)})">${escapeHtml(j.nombre)}</button></span></td>
                             <td>${j.pj}</td>
                             <td>${j.pg}</td>
                             <td>${j.pp1}</td>
@@ -274,8 +276,7 @@
                 </tbody>
             </table></div>
             <p class="info-text" style="margin-top: 0.5rem; font-size: 0.75rem;">
-                Cada jugador suma los puntos de su pareja en cada partido (3 por victoria, 1 por derrota 2-1).
-                Desempates: diferencia de sets, diferencia de juegos y sets a favor. Pulsa en un jugador para ver sus partidos.
+                ${t('Cada jugador suma los puntos de su pareja en cada partido (3 por victoria, 1 por derrota 2-1). Desempates: diferencia de sets, diferencia de juegos y sets a favor. Pulsa en un jugador para ver sus partidos.')}
             </p>`;
     }
 
@@ -313,13 +314,13 @@
         const container = document.getElementById('matchesContainer');
         if (!estado.empezada) {
             container.innerHTML = `<p class="info-text">${isAdmin
-                ? 'La liga todavía no ha empezado: añade a los jugadores (múltiplo de 4), ordénalos y pulsa «Empezar liga».'
-                : 'La liga todavía no ha empezado.'}</p>`;
+                ? t('La liga todavía no ha empezado: añade a los jugadores (múltiplo de 4), ordénalos y pulsa «Empezar liga».')
+                : t('La liga todavía no ha empezado.')}</p>`;
             return;
         }
 
         let html = estado.superTiebreak
-            ? `<div class="aviso-liga">${icono('pelota')}<span>El tercer set se juega como <strong>súper tie-break</strong> (a 10 puntos, diferencia de 2).</span></div>`
+            ? `<div class="aviso-liga">${icono('pelota')}<span>${t('El tercer set se juega como <strong>súper tie-break</strong> (a 10 puntos, diferencia de 2).')}</span></div>`
             : '';
 
         const jornadas = partidosPorJornada();
@@ -335,11 +336,11 @@
                     <div class="jornada-header" onclick="toggleJornada(this)" role="button" tabindex="0" aria-expanded="${abierta}"
                          onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleJornada(this); }">
                         <span class="jornada-titulo">
-                            ${icono('calendario')} Jornada ${jornada}
-                            <span class="jornada-progreso">${jugados}/${partidos.length} jugados</span>
+                            ${icono('calendario')} ${t('Jornada {n}', { n: jornada })}
+                            <span class="jornada-progreso">${t('{jugados}/{total} jugados', { jugados, total: partidos.length })}</span>
                         </span>
                         <span class="jornada-acciones">
-                            <button class="btn-ico" title="Compartir jornada" aria-label="Compartir la jornada ${jornada}"
+                            <button class="btn-ico" title="${t('Compartir jornada')}" aria-label="${t('Compartir la jornada {n}', { n: jornada })}"
                                     onclick="event.stopPropagation(); compartirJornada(${jornada})">${icono('compartir')}</button>
                             <span class="desplegar">${icono('desplegar')}</span>
                         </span>
@@ -389,7 +390,7 @@
 
     function mostrarPartido(p) {
         const sets = setsGanados(p);
-        const grupo = `<span class="grupo">Grupo ${p.orden * 4 + 1}º-${p.orden * 4 + 4}º</span>`;
+        const grupo = `<span class="grupo">${t('Grupo {desde}-{hasta}', { desde: ordinal(p.orden * 4 + 1), hasta: ordinal(p.orden * 4 + 4) })}</span>`;
         const marcador = `<div class="marcador">${filaMarcador(p, 'local', sets)}${filaMarcador(p, 'visitante', sets)}</div>`;
         const editable = isAdmin && p.jornada === estado.jornadaActual;
 
@@ -398,16 +399,16 @@
         }
 
         let pie = p.completado
-            ? `<span class="estado">${icono('check-circulo')} Jugado</span>`
-            : `<span class="estado">${icono('reloj')} Pendiente</span>`;
+            ? `<span class="estado">${icono('check-circulo')} ${t('Jugado')}</span>`
+            : `<span class="estado">${icono('reloj')} ${t('Pendiente')}</span>`;
         if (editable) {
             pie += p.completado
                 ? `<span class="acciones">
-                       <button class="btn btn-secondary btn-sm" onclick="editarResultado(${Number(p.id)})">${icono('editar')}Corregir</button>
-                       <button class="btn btn-danger btn-sm" onclick="anularResultado(${Number(p.id)})">${icono('papelera')}Anular</button>
+                       <button class="btn btn-secondary btn-sm" onclick="editarResultado(${Number(p.id)})">${icono('editar')}${t('Corregir')}</button>
+                       <button class="btn btn-danger btn-sm" onclick="anularResultado(${Number(p.id)})">${icono('papelera')}${t('Anular')}</button>
                    </span>`
                 : `<span class="acciones">
-                       <button class="btn btn-primary btn-sm" onclick="editarResultado(${Number(p.id)})">${icono('mas')}Resultado</button>
+                       <button class="btn btn-primary btn-sm" onclick="editarResultado(${Number(p.id)})">${icono('mas')}${t('Resultado')}</button>
                    </span>`;
         }
 
@@ -426,7 +427,7 @@
         const visitante = `${p.visitante1} / ${p.visitante2}`;
         const setInput = n => {
             const esStb = n === 3 && estado.superTiebreak;
-            const etiqueta = esStb ? 'Súper tie-break (si 1-1)' : n === 3 ? 'Set 3 (si 1-1)' : `Set ${n}`;
+            const etiqueta = esStb ? t('Súper tie-break (si 1-1)') : n === 3 ? t('Set 3 (si 1-1)') : t('Set {n}', { n });
             const max = esStb ? 30 : 7;
             const marca = n === 3 ? '' : '0';
             return `
@@ -443,13 +444,13 @@
         };
         return `
             <p class="info-text" style="margin: 0.25rem 0 0;">
-                Juegos de <strong>${escapeHtml(local)}</strong> – <strong>${escapeHtml(visitante)}</strong>
+                ${t('Juegos de <strong>{local}</strong> – <strong>{visitante}</strong>', { local: escapeHtml(local), visitante: escapeHtml(visitante) })}
             </p>
             <div class="sets-container">${setInput(1)}${setInput(2)}${setInput(3)}</div>
             <div class="action-buttons">
-                <button class="btn btn-secondary btn-sm" onclick="cancelarEdicion(${Number(p.id)})">Cancelar</button>
+                <button class="btn btn-secondary btn-sm" onclick="cancelarEdicion(${Number(p.id)})">${t('Cancelar')}</button>
                 <button class="btn btn-success btn-sm" onclick="guardarResultado(${Number(p.id)})">
-                    ${icono('check')}${p.completado ? 'Guardar corrección' : 'Guardar resultado'}
+                    ${icono('check')}${p.completado ? t('Guardar corrección') : t('Guardar resultado')}
                 </button>
             </div>`;
     }
@@ -480,8 +481,8 @@
             set2_local: sets[1][0], set2_visitante: sets[1][1],
             set3_local: sets[2][0], set3_visitante: sets[2][1]
         }, {
-            ok: `${p.completado ? 'Resultado corregido' : 'Resultado guardado'}: ${p.local1}/${p.local2} ${validacion.setsLocal}-${validacion.setsVisitante} ${p.visitante1}/${p.visitante2}`,
-            error: 'Error al guardar'
+            ok: `${p.completado ? t('Resultado corregido') : t('Resultado guardado')}: ${p.local1}/${p.local2} ${validacion.setsLocal}-${validacion.setsVisitante} ${p.visitante1}/${p.visitante2}`,
+            error: t('Error al guardar')
         });
         if (ok) {
             editando.delete(id);
@@ -492,10 +493,10 @@
     async function anularResultado(id) {
         const p = estado.partidos.find(x => x.id === id);
         if (!p) return;
-        if (!await confirmar(`¿Anular el resultado de ${p.local1}/${p.local2} contra ${p.visitante1}/${p.visitante2}?\nEl partido volverá a quedar pendiente.`, {
-            titulo: 'Anular resultado', textoAceptar: 'Anular', iconoAceptar: 'papelera', peligro: true
+        if (!await confirmar(t('¿Anular el resultado de {local} contra {visitante}?\nEl partido volverá a quedar pendiente.', { local: `${p.local1}/${p.local2}`, visitante: `${p.visitante1}/${p.visitante2}` }), {
+            titulo: t('Anular resultado'), textoAceptar: t('Anular'), iconoAceptar: 'papelera', peligro: true
         })) return;
-        if (await enviarAccion(url('anularResultado'), { id }, { ok: 'Resultado anulado', error: 'Error al anular' })) {
+        if (await enviarAccion(url('anularResultado'), { id }, { ok: t('Resultado anulado'), error: t('Error al anular') })) {
             editando.delete(id);
             await cargar();
         }
@@ -538,8 +539,8 @@
                     sets: textoSets(p, !esLocal),
                     icono: puntos === 3 ? '✅' : puntos === 1 ? '🟡' : '❌',
                     chip: puntos === 3
-                        ? '<span class="racha racha-v" title="Victoria">V</span>'
-                        : `<span class="racha ${puntos === 1 ? 'racha-d1' : 'racha-d0'}" title="Derrota ${puntos === 1 ? '2-1' : '2-0'}">D</span>`
+                        ? `<span class="racha racha-v" title="${t('Victoria')}">${t('V')}</span>`
+                        : `<span class="racha ${puntos === 1 ? 'racha-d1' : 'racha-d0'}" title="${puntos === 1 ? t('Derrota 2-1') : t('Derrota 2-0')}">${t('D')}</span>`
                 };
             })
             .sort((a, b) => a.jornada - b.jornada);
@@ -557,44 +558,44 @@
         const fila = (p, derecha) => `
             <div class="pareja-partido">
                 <div>
-                    <div>con <strong>${escapeHtml(p.companero)}</strong> contra ${escapeHtml(p.rivales)}</div>
-                    <div class="detalle">Jornada ${Number(p.jornada)}</div>
+                    <div>${t('con <strong>{companero}</strong> contra {rivales}', { companero: escapeHtml(p.companero), rivales: escapeHtml(p.rivales) })}</div>
+                    <div class="detalle">${t('Jornada {n}', { n: Number(p.jornada) })}</div>
                 </div>
                 <div style="text-align: right; white-space: nowrap;">${derecha}</div>
             </div>`;
 
         abrirVentana({
-            titulo: 'Ficha del jugador',
+            titulo: t('Ficha del jugador'),
             iconoTitulo: 'pareja',
             ancho: 580,
             html: `
                 <div class="ficha-cabecera">
                     ${avatarJugador(j.id, j.nombre, 'lg')}
-                    <div><strong>${escapeHtml(j.nombre)}</strong><span class="sub">${j.posicion}º · ${j.puntos} puntos</span></div>
+                    <div><strong>${escapeHtml(j.nombre)}</strong><span class="sub">${ordinal(j.posicion)} · ${t('{n} puntos', { n: j.puntos })}</span></div>
                 </div>
                 <div class="pareja-stats">
-                    ${stat(`${j.posicion}º`, 'Posición')}
-                    ${stat(j.puntos, 'Puntos')}
-                    ${stat(j.pj, 'Jugados')}
-                    ${stat(j.pg, 'Ganados')}
-                    ${stat(j.pp1, 'Perd. 2-1')}
-                    ${stat(j.pp0, 'Perd. 2-0')}
-                    ${stat(conSigno(difSets(j)), 'Dif. sets')}
-                    ${stat(conSigno(difJuegos(j)), 'Dif. juegos')}
+                    ${stat(ordinal(j.posicion), t('Posición'))}
+                    ${stat(j.puntos, t('Puntos'))}
+                    ${stat(j.pj, t('Jugados'))}
+                    ${stat(j.pg, t('Ganados'))}
+                    ${stat(j.pp1, t('Perd. 2-1'))}
+                    ${stat(j.pp0, t('Perd. 2-0'))}
+                    ${stat(conSigno(difSets(j)), t('Dif. sets'))}
+                    ${stat(conSigno(difJuegos(j)), t('Dif. juegos'))}
                 </div>
                 ${racha.length ? `
-                    <div class="pareja-racha"><span style="color: #94a3b8;">Últimos partidos:</span>${racha.map(p => p.chip).join('')}</div>` : ''}
-                <div class="pareja-seccion">Jugados (${jugados.length})</div>
+                    <div class="pareja-racha"><span style="color: #94a3b8;">${t('Últimos partidos:')}</span>${racha.map(p => p.chip).join('')}</div>` : ''}
+                <div class="pareja-seccion">${t('Jugados ({n})', { n: jugados.length })}</div>
                 ${jugados.length
                     ? jugados.map(p => fila(p, `${p.chip} <strong>${p.marcador}</strong> <span class="detalle">(${escapeHtml(p.sets)})</span><div class="detalle">+${p.puntos} pts</div>`)).join('')
-                    : '<p class="info-text">Todavía no ha jugado ningún partido</p>'}
+                    : `<p class="info-text">${t('Todavía no ha jugado ningún partido')}</p>`}
                 ${pendientes.length ? `
-                    <div class="pareja-seccion">Pendiente</div>
-                    ${pendientes.map(p => fila(p, `<span class="detalle" style="display: inline-flex; align-items: center; gap: 0.3rem;">${icono('reloj')} Pendiente</span>`)).join('')}` : ''}
+                    <div class="pareja-seccion">${t('Pendiente')}</div>
+                    ${pendientes.map(p => fila(p, `<span class="detalle" style="display: inline-flex; align-items: center; gap: 0.3rem;">${icono('reloj')} ${t('Pendiente')}</span>`)).join('')}` : ''}
             `,
             botones: [
-                { texto: 'Compartir', icono: 'compartir', alPulsar: () => { compartirJugador(j, jugados, pendientes); } },
-                { texto: 'Cerrar', clase: 'btn-primary', valor: null }
+                { texto: t('Compartir'), icono: 'compartir', alPulsar: () => { compartirJugador(j, jugados, pendientes); } },
+                { texto: t('Cerrar'), clase: 'btn-primary', valor: null }
             ]
         });
     }
@@ -604,26 +605,26 @@
 
     function compartirClasificacion() {
         if (!estado || estado.clasificacion.length === 0) {
-            notificar('Todavía no hay jugadores', 'info');
+            notificar(t('Todavía no hay jugadores'), 'info');
             return;
         }
         const medallas = ['🥇', '🥈', '🥉'];
-        const lineas = [`🏆 *Liga · Clasificación*`];
+        const lineas = [t('🏆 *Liga · Clasificación*')];
         if (estado.empezada) {
             const enJuego = estado.partidos.some(p => p.jornada === estado.jornadaActual && !p.completado);
-            lineas.push(`Jornada ${estado.jornadaActual} de ${estado.totalJornadas}${enJuego ? ' (en juego)' : ''}`);
+            lineas.push(t('Jornada {j} de {total}', { j: estado.jornadaActual, total: estado.totalJornadas }) + (enJuego ? t(' (en juego)') : ''));
         }
         lineas.push('');
         estado.clasificacion.forEach((j, i) => {
-            lineas.push(`${(estado.empezada && medallas[i]) || `${i + 1}.`} ${j.nombre} — *${j.puntos} pts* (${j.pj} PJ, ${j.pg} G)`);
+            lineas.push(`${(estado.empezada && medallas[i]) || `${i + 1}.`} ${j.nombre} — *${j.puntos} pts* ${t('({pj} PJ, {pg} G)', { pj: j.pj, pg: j.pg })}`);
         });
         lineas.push('', enlace());
-        compartirTexto('Compartir clasificación', lineas.join('\n'));
+        compartirTexto(t('Compartir clasificación'), lineas.join('\n'));
     }
 
     function compartirJornada(jornada) {
         const partidos = partidosPorJornada()[jornada] || [];
-        const lineas = [`📅 *Liga · Jornada ${jornada}*`, ''];
+        const lineas = [t('📅 *Liga · Jornada {n}*', { n: jornada }), ''];
         for (const p of partidos) {
             const local = `${p.local1} / ${p.local2}`;
             const visitante = `${p.visitante1} / ${p.visitante2}`;
@@ -635,15 +636,19 @@
             }
         }
         lineas.push('', enlace());
-        compartirTexto(`Compartir jornada ${jornada}`, lineas.join('\n'));
+        compartirTexto(t('Compartir jornada {n}', { n: jornada }), lineas.join('\n'));
     }
 
     function compartirJugador(j, jugados, pendientes) {
-        const lineas = [`🎾 *${j.nombre}* · Liga`, `${j.posicion}º con ${j.puntos} pts (${j.pj} PJ, ${j.pg} G)`, ''];
-        for (const p of jugados) lineas.push(`${p.icono} J${p.jornada} con ${p.companero} vs ${p.rivales}: ${p.marcador} (${p.sets})`);
-        for (const p of pendientes) lineas.push(`⏳ J${p.jornada} con ${p.companero} vs ${p.rivales}`);
+        const lineas = [
+            t('🎾 *{nombre}* · Liga', { nombre: j.nombre }),
+            t('{pos} con {pts} pts ({pj} PJ, {pg} G)', { pos: ordinal(j.posicion), pts: j.puntos, pj: j.pj, pg: j.pg }),
+            ''
+        ];
+        for (const p of jugados) lineas.push(`${p.icono} ${t('J{j} con {companero} vs {rivales}', { j: p.jornada, companero: p.companero, rivales: p.rivales })}: ${p.marcador} (${p.sets})`);
+        for (const p of pendientes) lineas.push(`⏳ ${t('J{j} con {companero} vs {rivales}', { j: p.jornada, companero: p.companero, rivales: p.rivales })}`);
         lineas.push('', enlace());
-        compartirTexto(`Compartir ${j.nombre}`, lineas.join('\n'));
+        compartirTexto(t('Compartir {nombre}', { nombre: j.nombre }), lineas.join('\n'));
     }
 
     // ==================== UTILIDADES ====================

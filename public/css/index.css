@@ -408,6 +408,9 @@
 
         .ajustes .codigo-comentarios { margin-top: 1rem; }
 
+        .selector-idioma { display: flex; gap: 0.5rem; }
+        .selector-idioma .btn { flex: 1; justify-content: center; }
+
         .plataforma {
             padding: 0.85rem 1rem;
             background: rgba(15, 23, 42, 0.6);

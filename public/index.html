@@ -54,7 +54,7 @@
     </main>
 </div>
 
-<!-- Ajustes: acceso de administrador e instalar la app (js/index.js) -->
+<!-- Ajustes: idioma, acceso de administrador e instalar la app (js/index.js) -->
 <div id="ajustesModal" class="modal">
     <div class="modal-content ajustes" role="dialog" aria-modal="true" aria-labelledby="ajustesTitulo">
         <div class="ajustes-cabecera">
@@ -63,6 +63,14 @@
                 <svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#cerrar"></use></svg>
             </button>
         </div>
+
+        <section class="ajustes-bloque">
+            <h4 id="idiomaTitulo"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#idioma"></use></svg>Idioma</h4>
+            <div class="selector-idioma" role="group" aria-labelledby="idiomaTitulo">
+                <button class="btn btn-secondary btn-sm" data-idioma="es" lang="es">Español</button>
+                <button class="btn btn-secondary btn-sm" data-idioma="en" lang="en">English</button>
+            </div>
+        </section>
 
         <section class="ajustes-bloque">
             <h4><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#llave"></use></svg>Administrador</h4>
@@ -123,6 +131,7 @@
     </div>
 </div>
 
+<script src="js/i18n.js"></script>
 <script src="js/api.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/index.js"></script>

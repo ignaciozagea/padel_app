@@ -1,5 +1,5 @@
     // ==================== VENTANA DE AJUSTES ====================
-    // Acceso de administrador e instrucciones para instalar la app (Android e iPhone)
+    // Idioma, acceso de administrador e instrucciones para instalar la app (Android e iPhone)
     const ajustesModal = document.getElementById('ajustesModal');
 
     function abrirAjustes() {
@@ -22,6 +22,16 @@
         if (e.key === 'Escape' && ajustesModal.classList.contains('active') && !document.querySelector('.ui-fondo')) cerrarAjustes();
     });
 
+    // ==================== IDIOMA ====================
+    // El idioma elegido se guarda en este dispositivo y se aplica a todas las páginas (js/i18n.js)
+    document.querySelectorAll('[data-idioma]').forEach(boton => {
+        const activo = boton.dataset.idioma === IDIOMA;
+        boton.classList.toggle('btn-primary', activo);
+        boton.classList.toggle('btn-secondary', !activo);
+        boton.setAttribute('aria-pressed', String(activo));
+        boton.addEventListener('click', () => cambiarIdioma(boton.dataset.idioma));
+    });
+
     // ==================== ACCESO DE ADMINISTRADOR ====================
     async function iniciarSesion() {
         const password = document.getElementById('adminPassword').value;
@@ -29,7 +39,7 @@
         const boton = document.getElementById('confirmLoginBtn');
 
         if (!password) {
-            errorDiv.textContent = '❌ Introduce la contraseña';
+            errorDiv.textContent = t('❌ Introduce la contraseña');
             return;
         }
 
@@ -41,13 +51,13 @@
                 document.getElementById('adminPassword').value = '';
                 errorDiv.textContent = '';
                 mostrarEstadoSesion();
-                notificar('✅ Acceso concedido. Ahora puedes gestionar la liga.');
+                notificar(t('✅ Acceso concedido. Ahora puedes gestionar la liga.'));
             } else {
-                errorDiv.textContent = '❌ ' + (data.error || 'Contraseña incorrecta');
+                errorDiv.textContent = '❌ ' + (data.error || t('Contraseña incorrecta'));
             }
         } catch (error) {
             console.error('Error:', error);
-            errorDiv.textContent = '❌ Error de conexión con el servidor';
+            errorDiv.textContent = t('❌ Error de conexión con el servidor');
         } finally {
             boton.disabled = false;
         }
@@ -61,18 +71,18 @@
         document.getElementById('ajustesBtn').classList.toggle('con-sesion', !!token);
         if (token) {
             const caduca = new Date(Number(token.split('.')[0]));
-            const hora = caduca.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-            document.getElementById('sessionExpiry').textContent = `(hasta las ${hora})`;
+            const hora = caduca.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('sessionExpiry').textContent = t('(hasta las {hora})', { hora });
             cargarCodigoComentarios();
         }
     }
 
     async function salir() {
-        const seguro = await confirmar('¿Cerrar la sesión de administrador?', { titulo: 'Cerrar sesión', iconoTitulo: 'salir', textoAceptar: 'Cerrar sesión' });
+        const seguro = await confirmar(t('¿Cerrar la sesión de administrador?'), { titulo: t('Cerrar sesión'), iconoTitulo: 'salir', textoAceptar: t('Cerrar sesión') });
         if (!seguro) return;
         sessionStorage.removeItem(AUTH_KEY);
         mostrarEstadoSesion();
-        notificar('👋 Sesión cerrada');
+        notificar(t('👋 Sesión cerrada'));
     }
 
     document.getElementById('adminLogoutBtn').addEventListener('click', salir);
@@ -84,8 +94,8 @@
     // ==================== CÓDIGO PARA COMENTAR ====================
     function mostrarEstadoCodigo(codigo) {
         document.getElementById('codigoEstado').textContent = codigo
-            ? 'Comentarios activados. Comparte este código en el grupo de jugadores.'
-            : 'Comentarios desactivados: los partidos solo muestran los comentarios que ya existan.';
+            ? t('Comentarios activados. Comparte este código en el grupo de jugadores.')
+            : t('Comentarios desactivados: los partidos solo muestran los comentarios que ya existan.');
     }
 
     async function cargarCodigoComentarios() {
@@ -103,12 +113,12 @@
     async function guardarCodigoComentarios() {
         const codigo = document.getElementById('codigoComentarios').value.trim();
         if (codigo && codigo.length < 4) {
-            notificar('El código tiene que tener al menos 4 caracteres', 'error');
+            notificar(t('El código tiene que tener al menos 4 caracteres'), 'error');
             return;
         }
         const data = await enviarAccion('/api/comentarios?action=configurarCodigo', { codigo }, {
-            ok: codigo ? 'Código guardado: comentarios activados' : 'Comentarios desactivados',
-            error: 'No se ha podido guardar el código'
+            ok: codigo ? t('Código guardado: comentarios activados') : t('Comentarios desactivados'),
+            error: t('No se ha podido guardar el código')
         });
         if (data) mostrarEstadoCodigo(codigo);
     }
@@ -150,7 +160,7 @@
     window.addEventListener('appinstalled', () => {
         solicitudInstalacion = null;
         mostrarYaInstalada();
-        notificar('✅ Pádel GO instalada');
+        notificar(t('✅ Pádel GO instalada'));
     });
 
     document.getElementById('installAppBtn').addEventListener('click', async () => {

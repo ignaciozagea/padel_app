@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const codigo = readFileSync(new URL('../public/js/api.js', import.meta.url), 'utf8');
+const i18n = readFileSync(new URL('../public/js/i18n.js', import.meta.url), 'utf8');   // api.js usa t()
 const ctx = vm.createContext({ sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
+vm.runInContext(i18n, ctx);
 vm.runInContext(codigo, ctx);
 const validar = sets => ctx.validarResultado(sets.concat([[null, null], [null, null]]).slice(0, 3));
 
@@ -59,6 +61,7 @@ test('escapeHtml protege también dentro de atributos', () => {
 test('avatares: iniciales y color estable (js/ui.js)', () => {
     // ui.js depende de api.js; se cargan los dos en un contexto con lo mínimo del navegador
     const ui = vm.createContext({ sessionStorage: ctx.sessionStorage, navigator: {}, window: {} });
+    vm.runInContext(i18n, ui);
     vm.runInContext(codigo, ui);
     vm.runInContext(readFileSync(new URL('../public/js/ui.js', import.meta.url), 'utf8'), ui);
 

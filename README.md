@@ -30,7 +30,8 @@ El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless 
 - ✅ **Comentarios en cada partido**: Los jugadores comentan con un código que el administrador fija en los ajustes y comparte en el grupo. Cada partido muestra el número de comentarios y el último; el administrador puede borrarlos
 - ✅ **Ficha de cada jugador**: Estadísticas, partidos jugados y pendientes
 - ✅ **Compartir por WhatsApp**: Clasificación, jornadas y fichas en texto listo para pegar (o copiar)
-- ✅ **Ajustes en la portada**: El botón del engranaje abre el acceso de administrador y las instrucciones para instalar la app
+- ✅ **Ajustes en la portada**: El botón del engranaje abre el idioma, el acceso de administrador y las instrucciones para instalar la app
+- ✅ **Español e inglés**: El idioma se elige en los ajustes y se guarda en el dispositivo. Los textos del código pasan por `t()` (`public/js/i18n.js`); los errores del servidor se traducen en el navegador. Un test comprueba que no falta ninguna traducción
 - ✅ **App instalable (PWA)**: En Android (Chrome) con el botón *Instalar app* o desde el menú ⋮; en iPhone/iPad desde Safari con *Compartir → Añadir a pantalla de inicio*. Abre sin conexión con los últimos datos guardados
 - ✅ **Login seguro**: Contraseña verificada en el servidor, token firmado con caducidad y límite de intentos
 - ✅ **Persistencia de datos**: Base de datos Cloudflare D1
@@ -83,6 +84,7 @@ padel_app/
 |   ├──📄 liga.html           # La liga: clasificación, jornadas y gestión
 |   ├──📄 _redirects          # Redirige las direcciones antiguas (/individual, /torneo)
 |   ├──📁 js/
+|   |   ├──📄 i18n.js         # Idioma: diccionario español → inglés y t()
 |   |   ├──📄 api.js          # Sesión, llamadas a la API y validación (compartido)
 |   |   ├──📄 ui.js           # Iconos, avisos, ventanas, carga y compartir (compartido)
 |   |   ├──📄 index.js
