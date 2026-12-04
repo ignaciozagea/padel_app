@@ -30,8 +30,8 @@ const ACCIONES_ADMIN = {
              'guardarPartido', 'anularPartido', 'resetTorneo', 'archivarTorneo', 'configurarTorneo'],
     individual: ['addJugador', 'renameJugador', 'deleteJugador', 'ordenarJugadores', 'generarJornada',
                  'deshacerJornada', 'guardarResultado', 'anularResultado', 'resetIndividual', 'configurar'],
-    // "comentar" no está aquí: lo puede usar cualquiera con el código de jugadores
-    comentarios: ['borrarComentario', 'configurarCodigo', 'getCodigo'],
+    // "comentar" no está aquí: cualquiera puede comentar (con un límite de envíos seguidos)
+    comentarios: ['borrarComentario'],
     fotos: ['subir', 'borrar']
 };
 
@@ -764,11 +764,6 @@ function validarTipo(tipo) {
     return tipo;
 }
 
-async function codigoComentarios(db) {
-    const fila = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'codigo_comentarios'").first();
-    return fila?.valor || '';
-}
-
 // Borra los comentarios de partidos que ya no existen (tras regenerar el calendario, resetear...)
 function limpiarComentarios(db, tipo) {
     return db.prepare(`DELETE FROM comentarios WHERE tipo = ? AND partido_id NOT IN (SELECT id FROM ${TABLA_PARTIDOS[tipo]})`)
@@ -789,33 +784,28 @@ async function handleComentarios(request, env, url, action) {
             // Número de comentarios y el último de cada partido de un tipo (para mostrarlo en cada partido).
             // ultimo_en: cuándo se escribió el último (para marcar los recientes)
             const tipo = validarTipo(url.searchParams.get('tipo'));
-            const [filas, codigo] = await Promise.all([
-                db.prepare(`
+            const filas = await db.prepare(`
                     SELECT c.partido_id, COUNT(*) AS total, MAX(c.creado_en) AS ultimo_en,
                            (SELECT u.autor FROM comentarios u WHERE u.tipo = c.tipo AND u.partido_id = c.partido_id ORDER BY u.id DESC LIMIT 1) AS ultimo_autor,
                            (SELECT u.texto FROM comentarios u WHERE u.tipo = c.tipo AND u.partido_id = c.partido_id ORDER BY u.id DESC LIMIT 1) AS ultimo_texto
                     FROM comentarios c
                     WHERE c.tipo = ?
                     GROUP BY c.partido_id
-                `).bind(tipo).all(),
-                codigoComentarios(db)
-            ]);
+                `).bind(tipo).all();
             const partidos = {};
             for (const f of filas.results) {
                 partidos[f.partido_id] = { total: f.total, ultimo_autor: f.ultimo_autor, ultimo_texto: f.ultimo_texto, ultimo_en: f.ultimo_en };
             }
-            return json({ success: true, data: { activos: !!codigo, partidos } });
+            // activos: siempre true (antes dependía de un código); se mantiene para las versiones de la web en caché
+            return json({ success: true, data: { activos: true, partidos } });
         }
 
         case 'getComentarios': {
             const tipo = validarTipo(url.searchParams.get('tipo'));
             const partido = Number(url.searchParams.get('partido'));
-            const [lista, codigo] = await Promise.all([
-                db.prepare('SELECT id, autor, texto, creado_en FROM comentarios WHERE tipo = ? AND partido_id = ? ORDER BY id')
-                    .bind(tipo, partido).all(),
-                codigoComentarios(db)
-            ]);
-            return json({ success: true, data: { activos: !!codigo, comentarios: lista.results } });
+            const lista = await db.prepare('SELECT id, autor, texto, creado_en FROM comentarios WHERE tipo = ? AND partido_id = ? ORDER BY id')
+                .bind(tipo, partido).all();
+            return json({ success: true, data: { activos: true, comentarios: lista.results } });
         }
 
         case 'comentar': {
@@ -833,19 +823,8 @@ async function handleComentarios(request, env, url, action) {
             // Huella anónima del remitente (no se guarda la IP) para limitar envíos seguidos
             const origen = (await hmacHex(env.ADMIN_PASSWORD || 'padel-go', `comentarios:${ip}`)).slice(0, 16);
 
+            // Cualquiera puede comentar; para evitar abusos, cada persona tiene un límite de envíos seguidos
             if (!esAdminPeticion) {
-                const codigo = await codigoComentarios(db);
-                if (!codigo) throw new HttpError(403, 'Los comentarios no están activados');
-
-                const clave = `comentarios:${ip}`;
-                const registro = await comprobarBloqueo(db, clave);
-                const recibido = String(data.codigo ?? '').trim().toLowerCase();
-                if (!compararSeguro(recibido, codigo.toLowerCase())) {
-                    const restantes = await registrarFallo(db, clave, registro);
-                    throw new HttpError(403, `Código de jugadores incorrecto (${textoRestantes(restantes)})`);
-                }
-                if (registro) await db.prepare('DELETE FROM login_intentos WHERE ip = ?').bind(clave).run();
-
                 const recientes = await db.prepare('SELECT COUNT(*) AS n FROM comentarios WHERE origen = ? AND creado_en > ?')
                     .bind(origen, Date.now() - VENTANA_COMENTARIOS_MS).first();
                 if (recientes.n >= MAX_COMENTARIOS_SEGUIDOS) {
@@ -867,29 +846,6 @@ async function handleComentarios(request, env, url, action) {
             if (!comentario) throw new HttpError(404, 'Comentario no encontrado');
             await db.prepare('DELETE FROM comentarios WHERE id = ?').bind(comentario.id).run();
             return json({ success: true });
-        }
-
-        case 'getCodigo': {
-            // Solo el administrador puede ver el código (para compartirlo)
-            return json({ success: true, codigo: await codigoComentarios(db) });
-        }
-
-        case 'configurarCodigo': {
-            // Código vacío = comentarios desactivados
-            const data = await leerJson(request);
-            const codigo = String(data.codigo ?? '').trim();
-            if (codigo && (codigo.length < 4 || codigo.length > 40)) {
-                throw new HttpError(400, 'El código tiene que tener entre 4 y 40 caracteres');
-            }
-            if (codigo) {
-                await db.prepare(`
-                    INSERT INTO ajustes (clave, valor) VALUES ('codigo_comentarios', ?)
-                    ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor
-                `).bind(codigo).run();
-            } else {
-                await db.prepare("DELETE FROM ajustes WHERE clave = 'codigo_comentarios'").run();
-            }
-            return json({ success: true, activos: !!codigo });
         }
 
         default:

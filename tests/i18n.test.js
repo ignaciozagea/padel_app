@@ -65,7 +65,6 @@ test('los textos fijos del HTML tienen traducción', () => {
 test('los mensajes de error del servidor se traducen, también los que llevan números', () => {
     assert.equal(en.traducirServidor('Partido no encontrado'), 'Match not found');
     assert.equal(en.traducirServidor('Contraseña incorrecta (1 intento restante)'), 'Wrong password (1 attempt left)');
-    assert.equal(en.traducirServidor('Código de jugadores incorrecto (3 intentos restantes)'), 'Wrong player code (3 attempts left)');
     assert.equal(en.traducirServidor('Demasiados intentos fallidos. Prueba de nuevo en 5 minutos.'), 'Too many failed attempts. Try again in 5 minutes.');
     assert.equal(en.traducirServidor('Faltan resultados de la jornada 4'), 'Results from round 4 are missing');
     assert.equal(en.traducirServidor('El set 2 (6-5) no es un resultado válido: debe ser 6-0 a 6-4, 7-5 o 7-6'),
@@ -77,7 +76,7 @@ test('los mensajes de error del servidor se traducen, también los que llevan n�
 test('los mensajes fijos del servidor (functions/api) están en el diccionario', () => {
     const api = readFileSync(new URL('../functions/api/[[path]].js', import.meta.url), 'utf8');
     // Solo los de lo que usa la web: login, liga individual, comentarios y fotos (no los de la liga por parejas ni el torneo)
-    const propios = ['Ya hay un jugador con ese nombre', 'No hay ninguna jornada que deshacer', 'Los comentarios no están activados',
+    const propios = ['Ya hay un jugador con ese nombre', 'No hay ninguna jornada que deshacer', 'Has enviado muchos comentarios seguidos. Espera unos minutos.',
         'La foto es demasiado grande', 'Partido no encontrado', 'Acción no válida', 'El servidor no tiene configurada la contraseña de administrador'];
     for (const mensaje of propios) {
         assert.ok(api.includes(`'${mensaje}'`), `el servidor ya no dice "${mensaje}": actualiza i18n.js`);

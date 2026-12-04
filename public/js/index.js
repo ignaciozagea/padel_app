@@ -73,7 +73,6 @@
             const caduca = new Date(Number(token.split('.')[0]));
             const hora = caduca.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
             document.getElementById('sessionExpiry').textContent = t('(hasta las {hora})', { hora });
-            cargarCodigoComentarios();
         }
     }
 
@@ -89,43 +88,6 @@
     document.getElementById('confirmLoginBtn').addEventListener('click', iniciarSesion);
     document.getElementById('adminPassword').addEventListener('keydown', e => {
         if (e.key === 'Enter') iniciarSesion();
-    });
-
-    // ==================== CÓDIGO PARA COMENTAR ====================
-    function mostrarEstadoCodigo(codigo) {
-        document.getElementById('codigoEstado').textContent = codigo
-            ? t('Comentarios activados. Comparte este código en el grupo de jugadores.')
-            : t('Comentarios desactivados: los partidos solo muestran los comentarios que ya existan.');
-    }
-
-    async function cargarCodigoComentarios() {
-        try {
-            const data = await apiFetch('/api/comentarios?action=getCodigo', { method: 'POST', body: {} });
-            if (data.success) {
-                document.getElementById('codigoComentarios').value = data.codigo;
-                mostrarEstadoCodigo(data.codigo);
-            }
-        } catch (error) {
-            console.error('Error cargando el código:', error);
-        }
-    }
-
-    async function guardarCodigoComentarios() {
-        const codigo = document.getElementById('codigoComentarios').value.trim();
-        if (codigo && codigo.length < 4) {
-            notificar(t('El código tiene que tener al menos 4 caracteres'), 'error');
-            return;
-        }
-        const data = await enviarAccion('/api/comentarios?action=configurarCodigo', { codigo }, {
-            ok: codigo ? t('Código guardado: comentarios activados') : t('Comentarios desactivados'),
-            error: t('No se ha podido guardar el código')
-        });
-        if (data) mostrarEstadoCodigo(codigo);
-    }
-
-    document.getElementById('guardarCodigoBtn').addEventListener('click', guardarCodigoComentarios);
-    document.getElementById('codigoComentarios').addEventListener('keydown', e => {
-        if (e.key === 'Enter') guardarCodigoComentarios();
     });
 
     // ==================== INSTALAR COMO APP (PWA) ====================

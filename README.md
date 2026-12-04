@@ -27,7 +27,7 @@ El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless 
 - ✅ **Corrección de resultados**: Los resultados se pueden corregir o anular, y se puede deshacer la última jornada
 - ✅ **Clasificación automática**: Se calcula a partir de los resultados, así que siempre es coherente
 - ✅ **Fotos y avatares**: El administrador pone una foto a cada jugador; el móvil la recorta y la reduce (256 px, unos 10-40 KB) antes de subirla. Sin foto se muestran las iniciales en un círculo de color
-- ✅ **Comentarios en cada partido**: Los jugadores comentan con un código que el administrador fija en los ajustes y comparte en el grupo. Cada partido muestra el número de comentarios y el último; el administrador puede borrarlos
+- ✅ **Comentarios en cada partido**: Cualquier persona que entre puede comentar escribiendo solo su nombre (como mucho 10 comentarios cada 10 minutos por persona, para evitar abusos). Cada partido muestra el número de comentarios y el último, y marca los recientes; el administrador puede borrarlos
 - ✅ **Ficha de cada jugador**: Estadísticas, partidos jugados y pendientes
 - ✅ **Compartir por WhatsApp**: Clasificación, jornadas y fichas en texto listo para pegar (o copiar)
 - ✅ **Ajustes en la portada**: El botón del engranaje abre el idioma, el acceso de administrador y las instrucciones para instalar la app
@@ -139,7 +139,7 @@ El esquema se gestiona con las migraciones de la carpeta [`migrations/`](migrati
 | `individual_partidos` | Partidos de la liga individual (cuatro jugadores por partido) |
 | `individual_config` | Opciones de la liga individual (súper tie-break) |
 | `comentarios` | Comentarios de los partidos (de la liga, la liga individual y el torneo) |
-| `ajustes` | Ajustes generales, como el código de jugadores para comentar |
+| `ajustes` | Ajustes generales (antes guardaba el código para comentar, que ya no se usa) |
 | `fotos` | Fotos de las parejas y los jugadores (JPEG 256x256 en base64) |
 | `torneo_equipos` | Equipos inscritos en el torneo |
 | `torneo_partidos` | Partidos del torneo por rondas (`equipo1_id`, `equipo2_id`, `ganador_id`) |
@@ -161,8 +161,8 @@ Todas las rutas devuelven JSON con la forma `{ success, data?, error? }`.
 | `/api/individual` | `getEstado` (jugadores, clasificación y jornadas) | GET | ❌ |
 | `/api/individual` | `addJugador`, `renameJugador`, `deleteJugador`, `ordenarJugadores`, `generarJornada`, `deshacerJornada`, `guardarResultado`, `anularResultado`, `resetIndividual`, `configurar` | POST | ✅ |
 | `/api/comentarios` | `getConteo` (número y último comentario de cada partido), `getComentarios` | GET | ❌ |
-| `/api/comentarios` | `comentar` (con el código de jugadores, o como administrador) | POST | — |
-| `/api/comentarios` | `getCodigo`, `configurarCodigo`, `borrarComentario` | POST | ✅ |
+| `/api/comentarios` | `comentar` (cualquiera, con límite de envíos seguidos; sin límite para el administrador) | POST | — |
+| `/api/comentarios` | `borrarComentario` | POST | ✅ |
 | `/api/fotos` | `ver` (imagen JPEG; la URL lleva la versión, se guarda en caché) | GET | ❌ |
 | `/api/fotos` | `subir`, `borrar` | POST | ✅ |
 | `/api/torneo` | `addEquipo`, `renameEquipo`, `deleteEquipo`, `crearTorneo`, `guardarPartido`, `anularPartido`, `archivarTorneo`, `configurarTorneo`, `resetTorneo` | POST | ✅ |
