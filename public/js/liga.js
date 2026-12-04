@@ -1,403 +1,285 @@
-// ==================== CONFIGURACIÓN ====================
-    const API_URL = '/api/liga';
+// ==================== LIGA ====================
+// Cada jugador puntúa por su cuenta. En cada jornada se hacen grupos de 4 por orden (jornada 1: orden que
+// fija el administrador; después: clasificación) y en cada grupo el 1º y el 3º juegan contra el 2º y el 4º.
+    const API_URL = '/api/individual';
 
     let isAdmin = false;
-    let ligas = [];          // [{ slug, nombre, num_equipos }]
-    let currentLiga = null;  // slug de la liga seleccionada
-    let equipos = [];        // ordenados por clasificación (lo calcula la API)
-    let calendario = {};     // { jornada: [partido] }
-    const editando = new Set(); // ids de partidos con el formulario de resultado abierto (registrar o corregir)
-    const jornadasAbiertas = new Map(); // jornada -> abierta (true/false) si el usuario la ha plegado/desplegado
+    let estado = null;          // respuesta de getEstado
+    const editando = new Set(); // ids de partidos con el formulario de resultado abierto
+    const jornadasAbiertas = new Map();
 
     const url = action => `${API_URL}?action=${action}`;
 
     // ==================== INICIALIZACIÓN ====================
-    async function init() {
-        checkAdminAuth();
-        configurarEventos();
-        iniciarComentarios('liga', tituloPartido);
-        await cargarLigas();
-        // La liga se puede indicar en la URL (?liga=femenino), p. ej. desde un enlace compartido
-        const pedida = new URLSearchParams(location.search).get('liga');
-        seleccionarLiga(ligas.some(l => l.slug === pedida) ? pedida : ligas[0]?.slug);
+    function init() {
+        isAdmin = esAdmin();
+        document.getElementById('adminPanel').style.display = isAdmin ? 'block' : 'none';
+        document.getElementById('adminBadge').style.display = isAdmin ? 'flex' : 'none';
+
+        document.getElementById('shareStandingsBtn').addEventListener('click', compartirClasificacion);
+        if (isAdmin) {
+            document.getElementById('addPlayerBtn').addEventListener('click', agregarJugador);
+            document.getElementById('playerName').addEventListener('keypress', e => {
+                if (e.key === 'Enter') agregarJugador();
+            });
+            document.getElementById('generateRoundBtn').addEventListener('click', generarJornada);
+            document.getElementById('undoRoundBtn').addEventListener('click', deshacerJornada);
+            document.getElementById('resetIndividualBtn').addEventListener('click', resetear);
+            document.getElementById('superTiebreakIndividual').addEventListener('change', cambiarSuperTiebreak);
+        }
+        iniciarComentarios('individual', tituloPartido);
+        cargar();
     }
 
     // Título de la ventana de comentarios de un partido
     function tituloPartido(id) {
-        const p = Object.values(calendario).flat().find(x => x.id === id);
-        return p ? `${p.local} vs ${p.visitante} · Jornada ${p.jornada}` : 'Comentarios';
+        const p = estado?.partidos.find(x => x.id === id);
+        return p ? `${p.local1}/${p.local2} vs ${p.visitante1}/${p.visitante2} · Jornada ${p.jornada}` : 'Comentarios';
     }
 
-    function checkAdminAuth() {
-        isAdmin = esAdmin();
-        document.getElementById('adminPanel').style.display = isAdmin ? 'block' : 'none';
-        document.getElementById('adminBadge').style.display = isAdmin ? 'flex' : 'none';
-    }
-
-    function configurarEventos() {
-        // Navegación de ligas (los botones se crean en mostrarLigas)
-        document.getElementById('ligaNav').addEventListener('click', e => {
-            const btn = e.target.closest('.liga-btn');
-            if (btn) seleccionarLiga(btn.dataset.liga);
-        });
-
-        document.getElementById('shareStandingsBtn').addEventListener('click', compartirClasificacion);
-
-        if (isAdmin) {
-            document.getElementById('addTeamBtn')?.addEventListener('click', agregarEquipo);
-            document.getElementById('generateCalendarBtn')?.addEventListener('click', generarCalendario);
-            document.getElementById('resetLigaBtn')?.addEventListener('click', resetearLiga);
-            document.getElementById('teamName')?.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') agregarEquipo();
-            });
-            document.getElementById('addLeagueBtn')?.addEventListener('click', crearLiga);
-            document.getElementById('superTiebreakLiga')?.addEventListener('change', cambiarSuperTiebreak);
-            document.getElementById('leagueName')?.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') crearLiga();
-            });
-        }
-    }
-
-    function nombreLiga(slug = currentLiga) {
-        return ligas.find(l => l.slug === slug)?.nombre || '';
-    }
-
-    async function recargar() {
-        if (!currentLiga) return;
-        await Promise.all([cargarEquipos(), cargarCalendario()]);
-    }
-
-    // ==================== LIGAS ====================
-    async function cargarLigas() {
+    async function cargar() {
         try {
-            const data = await apiFetch(url('getLigas'));
-            ligas = data.success ? data.data : [];
-        } catch (error) {
-            console.error('Error cargando ligas:', error);
-            ligas = [];
-        }
-        mostrarLigas();
-    }
-
-    function mostrarLigas() {
-        const nav = document.getElementById('ligaNav');
-        nav.innerHTML = ligas.length
-            ? ligas.map(l => `
-                <button class="liga-btn ${l.slug === currentLiga ? 'active' : ''}" role="tab"
-                        aria-selected="${l.slug === currentLiga}" data-liga="${escapeHtml(l.slug)}">${escapeHtml(l.nombre)}</button>`).join('')
-            : `<span class="info-text" style="padding: 0.5rem 1rem; margin: 0;">No hay ligas${isAdmin ? ': crea una en el panel de administración' : ''}</span>`;
-
-        const lista = document.getElementById('leaguesList');
-        if (!lista) return;
-        lista.innerHTML = ligas.map(l => `
-            <div class="team-tag">
-                <span>${escapeHtml(l.nombre)} <small>(${Number(l.num_equipos)}${l.super_tiebreak ? ' · STB' : ''})</small></span>
-                <button class="btn-ico" title="Cambiar nombre" aria-label="Cambiar nombre de la liga" onclick="renombrarLiga('${escapeHtml(l.slug)}')">${icono('editar')}</button>
-                <button class="btn-ico peligro" title="Eliminar" aria-label="Eliminar la liga" onclick="eliminarLiga('${escapeHtml(l.slug)}')">${icono('papelera')}</button>
-            </div>
-        `).join('');
-        mostrarOpcionesLiga();
-    }
-
-    // En el móvil las pestañas se deslizan: que la liga elegida quede a la vista
-    function mostrarPestanaActiva() {
-        const activa = document.querySelector('.liga-btn.active');
-        activa?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-
-    // ¿La liga seleccionada juega el tercer set como súper tie-break?
-    function usaSuperTiebreak() {
-        return !!ligas.find(l => l.slug === currentLiga)?.super_tiebreak;
-    }
-
-    function mostrarOpcionesLiga() {
-        const casilla = document.getElementById('superTiebreakLiga');
-        if (!casilla) return;
-        casilla.checked = usaSuperTiebreak();
-        casilla.disabled = !currentLiga;
-    }
-
-    async function cambiarSuperTiebreak(e) {
-        const activar = e.target.checked;
-        const ok = await enviarAccion(url('configurarLiga'), { slug: currentLiga, super_tiebreak: activar }, {
-            ok: activar
-                ? `✅ En ${nombreLiga()} el tercer set será un súper tie-break`
-                : `✅ En ${nombreLiga()} el tercer set vuelve a ser un set normal`,
-            error: 'Error al cambiar la opción'
-        });
-        if (!ok) {
-            e.target.checked = !activar;  // deshacer el cambio visual
-            return;
-        }
-        const liga = ligas.find(l => l.slug === currentLiga);
-        if (liga) liga.super_tiebreak = activar ? 1 : 0;
-        mostrarLigas();
-        mostrarCalendario();
-    }
-
-    function seleccionarLiga(slug) {
-        currentLiga = slug || null;
-        editando.clear();
-        document.querySelectorAll('.liga-btn').forEach(b => {
-            b.classList.toggle('active', b.dataset.liga === currentLiga);
-            b.setAttribute('aria-selected', String(b.dataset.liga === currentLiga));
-        });
-        jornadasAbiertas.clear();
-        mostrarOpcionesLiga();
-        mostrarPestanaActiva();
-
-        // Mantener la liga en la URL para poder compartir el enlace
-        const direccion = new URL(location.href);
-        if (currentLiga) direccion.searchParams.set('liga', currentLiga);
-        else direccion.searchParams.delete('liga');
-        history.replaceState(null, '', direccion);
-
-        if (!currentLiga) {
-            equipos = [];
-            calendario = {};
-            mostrarEquipos();
-            mostrarClasificacion();
-            mostrarCalendario();
-            return;
-        }
-        recargar();
-    }
-
-    async function crearLiga() {
-        if (!isAdmin) return;
-        const input = document.getElementById('leagueName');
-        const nombre = input.value.trim();
-        if (!nombre) {
-            notificar('❌ Escribe el nombre de la liga', 'error');
-            return;
-        }
-        const data = await enviarAccion(url('crearLiga'), { nombre }, { ok: `✅ Liga "${nombre}" creada`, error: 'Error al crear la liga' });
-        if (data) {
-            input.value = '';
-            await cargarLigas();
-            seleccionarLiga(data.slug);
-        }
-    }
-
-    async function renombrarLiga(slug) {
-        if (!isAdmin) return;
-        const actual = nombreLiga(slug);
-        const nombre = await pedirTexto('Nuevo nombre de la liga:', actual, { titulo: 'Cambiar nombre de la liga' });
-        if (!nombre || nombre === actual) return;
-        if (await enviarAccion(url('renombrarLiga'), { slug, nombre }, { ok: '✅ Liga renombrada', error: 'Error al renombrar' })) {
-            await cargarLigas();
-        }
-    }
-
-    async function eliminarLiga(slug) {
-        if (!isAdmin) return;
-        const liga = ligas.find(l => l.slug === slug);
-        if (!liga) return;
-        const aviso = liga.num_equipos > 0
-            ? `\nSe borrarán también sus ${liga.num_equipos} parejas, el calendario y todos los resultados. No se puede deshacer.`
-            : '';
-        const seguro = await confirmar(`¿Eliminar la liga "${liga.nombre}"?${aviso}`, {
-            titulo: 'Eliminar liga', textoAceptar: 'Eliminar liga', iconoAceptar: 'papelera', peligro: true
-        });
-        if (!seguro) return;
-
-        if (await enviarAccion(url('eliminarLiga'), { slug }, { ok: `✅ Liga "${liga.nombre}" eliminada`, error: 'Error al eliminar' })) {
-            await cargarLigas();
-            if (currentLiga === slug) seleccionarLiga(ligas[0]?.slug);
-        }
-    }
-
-    // ==================== EQUIPOS ====================
-    async function cargarEquipos() {
-        const liga = currentLiga;
-        try {
-            const data = await apiFetch(`${url('getEquipos')}&liga=${encodeURIComponent(liga)}`);
-            if (liga !== currentLiga) return; // el usuario cambió de liga mientras cargaba
-
+            const data = await apiFetch(url('getEstado'));
             if (data.success) {
-                equipos = data.data;
-                mostrarEquipos();
-                mostrarClasificacion();
-                document.getElementById('teamCount').textContent = equipos.length;
-            } else {
-                console.error('Error cargando equipos:', data.error);
+                estado = data.data;
+                pintar();
             }
         } catch (error) {
-            console.error('Error de conexión:', error);
-            document.getElementById('teamsList').innerHTML =
+            console.error('Error cargando la liga:', error);
+            document.getElementById('standingsContainer').innerHTML =
                 '<p class="info-text" style="color: #f87171;">Error de conexión con el servidor</p>';
         }
     }
 
-    function mostrarEquipos() {
-        const container = document.getElementById('teamsList');
+    function pintar() {
+        mostrarJugadores();
+        mostrarPanelJornadas();
+        mostrarClasificacion();
+        mostrarJornadas();
+    }
 
-        if (equipos.length === 0) {
-            container.innerHTML = '<p class="info-text" style="margin: 0;">Todavía no hay parejas en esta liga</p>';
+    // ==================== JUGADORES (administración) ====================
+    function mostrarJugadores() {
+        if (!isAdmin) return;
+        const lista = document.getElementById('playersList');
+        const info = document.getElementById('playersInfo');
+        const jugadores = estado.jugadores;
+        const bloqueado = estado.empezada;
+
+        if (jugadores.length === 0) {
+            lista.innerHTML = '';
+            info.textContent = 'Añade a los jugadores y ordénalos: ese orden decide las parejas de la jornada 1.';
             return;
         }
 
-        // La API devuelve los equipos ordenados por clasificación; aquí se listan alfabéticamente
-        const porNombre = [...equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-        container.innerHTML = porNombre.map(equipo => `
-            <div class="team-tag">
-                <span class="con-avatar">${avatar(equipo.nombre, { tipo: 'pareja', id: equipo.id, fotoV: equipo.foto_v, tam: 'xs' })}<span>${escapeHtml(equipo.nombre)}</span></span>
-                ${isAdmin ? `
-                    <button class="btn-ico" title="Foto" aria-label="Foto de la pareja" onclick="fotoPareja(${Number(equipo.id)})">${icono('camara')}</button>
-                    <button class="btn-ico" title="Cambiar nombre" aria-label="Cambiar nombre de la pareja" onclick="renombrarEquipo(${Number(equipo.id)})">${icono('editar')}</button>
-                    <button class="btn-ico peligro" title="Eliminar" aria-label="Eliminar la pareja" onclick="eliminarEquipo(${Number(equipo.id)})">${icono('papelera')}</button>
-                ` : ''}
-            </div>
+        lista.innerHTML = jugadores.map((j, i) => `
+            <li>
+                <span class="num">${i + 1}º</span>
+                <span class="nombre-jugador con-avatar">${avatarJugador(j.id, j.nombre, 'xs')}<span>${escapeHtml(j.nombre)}</span></span>
+                ${bloqueado ? '' : `
+                    <button class="btn-ico" title="Subir" aria-label="Subir a ${escapeHtml(j.nombre)}" ${i === 0 ? 'disabled' : ''}
+                            onclick="moverJugador(${Number(j.id)}, -1)">${icono('subir')}</button>
+                    <button class="btn-ico" title="Bajar" aria-label="Bajar a ${escapeHtml(j.nombre)}" ${i === jugadores.length - 1 ? 'disabled' : ''}
+                            onclick="moverJugador(${Number(j.id)}, 1)">${icono('desplegar')}</button>`}
+                <button class="btn-ico" title="Foto" aria-label="Foto de ${escapeHtml(j.nombre)}" onclick="fotoJugador(${Number(j.id)})">${icono('camara')}</button>
+                <button class="btn-ico" title="Cambiar nombre" aria-label="Cambiar nombre" onclick="renombrarJugador(${Number(j.id)})">${icono('editar')}</button>
+                ${bloqueado ? '' : `<button class="btn-ico peligro" title="Eliminar" aria-label="Eliminar a ${escapeHtml(j.nombre)}" onclick="eliminarJugador(${Number(j.id)})">${icono('papelera')}</button>`}
+            </li>
         `).join('');
-    }
 
-    async function renombrarEquipo(id) {
-        if (!isAdmin) return;
-        const equipo = equipos.find(e => e.id === id);
-        if (!equipo) return;
-
-        const nombre = await pedirTexto('Nuevo nombre de la pareja:', equipo.nombre, { titulo: 'Cambiar nombre' });
-        if (!nombre || nombre === equipo.nombre) return;
-
-        if (await enviarAccion(url('renameEquipo'), { id, nombre }, { ok: `✅ Ahora se llama "${nombre}"`, error: 'Error al renombrar' })) {
-            await recargar();
+        const n = jugadores.length;
+        if (bloqueado) {
+            info.textContent = `${n} jugadores. La liga ya ha empezado: para cambiar jugadores u orden hay que resetearla.`;
+        } else if (n >= 4 && n % 4 === 0) {
+            info.textContent = `${n} jugadores: listo para empezar. El orden de la lista decide las parejas de la jornada 1.`;
+        } else {
+            const faltan = 4 - (n % 4);
+            info.textContent = `${n} jugadores. Tienen que ser múltiplo de 4: faltan ${faltan} para llegar a ${n + faltan}.`;
         }
     }
 
-    async function agregarEquipo() {
-        if (!isAdmin) return;
-
-        const input = document.getElementById('teamName');
+    async function agregarJugador() {
+        const input = document.getElementById('playerName');
         const nombre = input.value.trim();
-
         if (!nombre) {
-            notificar('❌ Introduce el nombre de la pareja', 'error');
+            notificar('Escribe el nombre del jugador', 'error');
             return;
         }
-        if (equipos.some(e => e.nombre.toLowerCase() === nombre.toLowerCase())) {
-            notificar('⚠️ Esta pareja ya está inscrita en esta liga', 'error');
-            return;
-        }
-
-        if (await enviarAccion(url('addEquipo'), { liga: currentLiga, nombre }, { ok: `✅ "${nombre}" añadida`, error: 'Error al añadir' })) {
+        if (await enviarAccion(url('addJugador'), { nombre }, { ok: `"${nombre}" añadido`, error: 'Error al añadir' })) {
             input.value = '';
             input.focus();
-            await Promise.all([cargarEquipos(), cargarLigas()]);
+            await cargar();
         }
     }
 
-    async function eliminarEquipo(id) {
+    async function moverJugador(id, delta) {
+        const ids = estado.jugadores.map(j => j.id);
+        const i = ids.indexOf(id);
+        const destino = i + delta;
+        if (i < 0 || destino < 0 || destino >= ids.length) return;
+        [ids[i], ids[destino]] = [ids[destino], ids[i]];
+        if (await enviarAccion(url('ordenarJugadores'), { ids }, { error: 'Error al ordenar' })) {
+            await cargar();
+        }
+    }
+
+    async function renombrarJugador(id) {
+        const jugador = estado.jugadores.find(j => j.id === id);
+        if (!jugador) return;
+        const nombre = await pedirTexto('Nuevo nombre del jugador:', jugador.nombre, { titulo: 'Cambiar nombre' });
+        if (!nombre || nombre === jugador.nombre) return;
+        if (await enviarAccion(url('renameJugador'), { id, nombre }, { ok: `Ahora se llama "${nombre}"`, error: 'Error al renombrar' })) {
+            await cargar();
+        }
+    }
+
+    async function eliminarJugador(id) {
+        const jugador = estado.jugadores.find(j => j.id === id);
+        if (!await confirmar(`¿Eliminar a "${jugador?.nombre}" de la liga?`, {
+            titulo: 'Eliminar jugador', textoAceptar: 'Eliminar', iconoAceptar: 'papelera', peligro: true
+        })) return;
+        if (await enviarAccion(url('deleteJugador'), { id }, { ok: 'Jugador eliminado', error: 'Error al eliminar' })) {
+            await cargar();
+        }
+    }
+
+    // ==================== JORNADAS (administración) ====================
+    function mostrarPanelJornadas() {
+        const progreso = estado.empezada ? `Jornada ${estado.jornadaActual} de ${estado.totalJornadas}` : 'Sin empezar';
+        document.getElementById('progresoLiga').textContent = estado.terminada ? 'Liga terminada' : progreso;
         if (!isAdmin) return;
-        const equipo = equipos.find(e => e.id === id);
-        if (!await confirmar(`¿Eliminar a "${equipo?.nombre}" de la liga?`, { titulo: 'Eliminar pareja', textoAceptar: 'Eliminar', peligro: true })) return;
 
-        if (await enviarAccion(url('deleteEquipo'), { id }, { ok: '✅ Pareja eliminada', error: 'Error al eliminar' })) {
-            await Promise.all([recargar(), cargarLigas()]);
+        const n = estado.jugadores.length;
+        const siguiente = estado.jornadaActual + 1;
+        const boton = document.getElementById('generateRoundBtn');
+        boton.querySelector('span').textContent = estado.empezada ? `Generar jornada ${siguiente}` : 'Empezar liga (jornada 1)';
+        boton.disabled = !estado.puedeGenerar;
+        boton.style.display = estado.terminada ? 'none' : '';
+        document.getElementById('undoRoundBtn').style.display = estado.empezada ? '' : 'none';
+        document.getElementById('superTiebreakIndividual').checked = estado.superTiebreak;
+
+        let titulo;
+        let detalle = '';
+        if (estado.terminada) {
+            titulo = `Liga terminada (${estado.totalJornadas} jornadas)`;
+            detalle = 'Para empezar otra con los mismos jugadores, resetéala.';
+        } else if (!estado.empezada) {
+            titulo = 'Sin empezar';
+            detalle = `Liga de ${estado.totalJornadas} jornadas.`;
+        } else {
+            titulo = `Jornada ${estado.jornadaActual} de ${estado.totalJornadas}`;
         }
-    }
+        document.getElementById('estadoLiga').innerHTML = `${escapeHtml(titulo)}${detalle ? `<small>${escapeHtml(detalle)}</small>` : ''}`;
 
-    // ==================== CALENDARIO ====================
-    async function cargarCalendario() {
-        const liga = currentLiga;
-        try {
-            const data = await apiFetch(`${url('getCalendario')}&liga=${encodeURIComponent(liga)}`);
-            if (liga !== currentLiga) return;
-
-            if (data.success) {
-                calendario = data.data;
-                mostrarCalendario();
+        let pista = '';
+        if (!estado.puedeGenerar && !estado.terminada) {
+            if (!estado.empezada) {
+                pista = n < 4 ? 'Hacen falta al menos 4 jugadores.' : `Hacen falta 4, 8, 12, 16… jugadores (ahora hay ${n}).`;
+            } else {
+                const pendientes = estado.partidos.filter(p => p.jornada === estado.jornadaActual && !p.completado).length;
+                pista = pendientes === 1
+                    ? `Para generar la jornada ${siguiente} falta 1 resultado de la jornada ${estado.jornadaActual}.`
+                    : `Para generar la jornada ${siguiente} faltan ${pendientes} resultados de la jornada ${estado.jornadaActual}.`;
             }
-        } catch (error) {
-            console.error('Error cargando calendario:', error);
+        } else if (estado.puedeGenerar && estado.empezada) {
+            pista = `La jornada ${siguiente} se formará con la clasificación actual.`;
+        }
+        document.getElementById('generateHint').textContent = pista;
+    }
+
+    async function generarJornada() {
+        const siguiente = estado.jornadaActual + 1;
+        const texto = estado.empezada
+            ? `Se formarán las parejas de la jornada ${siguiente} con la clasificación actual. Después ya no se podrán corregir los resultados de la jornada ${estado.jornadaActual}.`
+            : `Se formarán las parejas de la jornada 1 con el orden de la lista de jugadores. Después ya no se podrán añadir, quitar ni reordenar jugadores.`;
+        if (!await confirmar(texto, { titulo: `Generar jornada ${siguiente}`, iconoTitulo: 'calendario', textoAceptar: 'Generar' })) return;
+
+        const data = await enviarAccion(url('generarJornada'), {}, { ok: `Jornada ${siguiente} generada`, error: 'Error al generar la jornada' });
+        if (data) {
+            jornadasAbiertas.set(data.jornada, true);
+            await cargar();
         }
     }
 
-    function mostrarCalendario() {
-        const container = document.getElementById('matchesContainer');
+    async function deshacerJornada() {
+        const j = estado.jornadaActual;
+        if (!await confirmar(`¿Borrar la jornada ${j}? Solo se puede si todavía no tiene resultados.`, {
+            titulo: 'Deshacer jornada', iconoTitulo: 'volver', textoAceptar: 'Borrar jornada', peligro: true
+        })) return;
+        if (await enviarAccion(url('deshacerJornada'), {}, { ok: `Jornada ${j} borrada`, error: 'No se ha podido deshacer' })) {
+            await cargar();
+        }
+    }
 
-        if (!calendario || Object.keys(calendario).length === 0) {
-            container.innerHTML = `<p class="info-text">${isAdmin
-                ? 'Todavía no hay calendario: añade las parejas y pulsa «Generar calendario».'
-                : 'Todavía no hay calendario para esta liga.'}</p>`;
+    async function resetear() {
+        if (!await confirmar('¿Resetear la liga?\nSe borrarán todas las jornadas y resultados. Los jugadores y su orden se conservan.', {
+            titulo: 'Resetear liga', iconoTitulo: 'reiniciar', textoAceptar: 'Resetear', peligro: true
+        })) return;
+        if (await enviarAccion(url('resetIndividual'), {}, { ok: 'Liga reseteada', error: 'Error al resetear' })) {
+            editando.clear();
+            jornadasAbiertas.clear();
+            await cargar();
+        }
+    }
+
+    async function cambiarSuperTiebreak(e) {
+        const activar = e.target.checked;
+        const ok = await enviarAccion(url('configurar'), { super_tiebreak: activar }, {
+            ok: activar ? 'El tercer set será un súper tie-break' : 'El tercer set vuelve a ser un set normal',
+            error: 'Error al cambiar la opción'
+        });
+        if (!ok) {
+            e.target.checked = !activar;
+            return;
+        }
+        estado.superTiebreak = activar;
+        mostrarJornadas();
+    }
+
+    // ==================== CLASIFICACIÓN ====================
+    const conSigno = n => (n > 0 ? `+${n}` : `${n}`);
+    const difSets = e => e.sets_favor - e.sets_contra;
+    const difJuegos = e => e.juegos_favor - e.juegos_contra;
+
+    function mostrarClasificacion() {
+        const container = document.getElementById('standingsContainer');
+        const tabla = estado.clasificacion;
+
+        if (tabla.length === 0) {
+            container.innerHTML = '<p class="info-text">Todavía no hay jugadores inscritos.</p>';
             return;
         }
 
-        // Aviso para todos (no solo admin) de cómo se juega el tercer set en esta liga
-        let html = usaSuperTiebreak()
-            ? `<div class="aviso-liga">${icono('pelota')}<span>En esta liga el tercer set se juega como <strong>súper tie-break</strong> (a 10 puntos, diferencia de 2).</span></div>`
-            : '';
-        for (const jornada in calendario) {
-            const j = Number(jornada);
-            const partidos = calendario[jornada];
-            const jugados = partidos.filter(p => p.completado).length;
-            // Las jornadas ya jugadas empiezan plegadas (salvo que el usuario las haya abierto)
-            const abierta = jornadasAbiertas.has(j)
-                ? jornadasAbiertas.get(j)
-                : jugados < partidos.length || partidos.some(p => editando.has(p.id));
-            html += `
-                <div class="jornada ${abierta ? '' : 'collapsed'}" data-jornada="${j}">
-                    <div class="jornada-header" onclick="toggleJornada(this)" role="button" tabindex="0"
-                         aria-expanded="${abierta}" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleJornada(this); }">
-                        <span class="jornada-titulo">
-                            ${icono('calendario')} Jornada ${j}
-                            <span class="jornada-progreso">${jugados}/${partidos.length} jugados</span>
-                        </span>
-                        <span class="jornada-acciones">
-                            <button class="btn-ico" title="Compartir jornada" aria-label="Compartir la jornada ${j}"
-                                    onclick="event.stopPropagation(); compartirJornada(${j})">${icono('compartir')}</button>
-                            <span class="desplegar">${icono('desplegar')}</span>
-                        </span>
-                    </div>
-                    <div class="jornada-partidos">
-                        ${partidos.map((partido, idx) => mostrarPartido(partido, j, idx)).join('')}
-                    </div>
-                </div>
-            `;
-        }
-
-        container.innerHTML = html;
-        pintarZonasComentarios();
+        const signo = n => `<span class="${n > 0 ? 'positivo' : n < 0 ? 'negativo' : ''}">${conSigno(n)}</span>`;
+        container.innerHTML = `
+            <div class="standings-wrapper"><table class="standings-table">
+                <thead><tr>
+                    <th>#</th><th>Jugador</th><th title="Partidos jugados">PJ</th><th title="Partidos ganados">PG</th>
+                    <th title="Perdidos 2-1">PP1</th><th title="Perdidos 2-0">PP0</th>
+                    <th title="Diferencia de sets">DS</th><th title="Diferencia de juegos">DJ</th><th>Pts</th>
+                </tr></thead>
+                <tbody>
+                    ${tabla.map((j, idx) => `
+                        <tr>
+                            <td><span class="pos ${idx < 3 && estado.empezada ? `pos-${idx + 1}` : ''}">${idx + 1}</span></td>
+                            <td><span class="con-avatar">${avatarJugador(j.id, j.nombre, 'sm')}<button class="ui-enlace" title="Ver partidos" onclick="verJugador(${Number(j.id)})">${escapeHtml(j.nombre)}</button></span></td>
+                            <td>${j.pj}</td>
+                            <td>${j.pg}</td>
+                            <td>${j.pp1}</td>
+                            <td>${j.pp0}</td>
+                            <td>${signo(difSets(j))}</td>
+                            <td>${signo(difJuegos(j))}</td>
+                            <td class="col-pts">${j.puntos}</td>
+                        </tr>`).join('')}
+                </tbody>
+            </table></div>
+            <p class="info-text" style="margin-top: 0.5rem; font-size: 0.75rem;">
+                Cada jugador suma los puntos de su pareja en cada partido (3 por victoria, 1 por derrota 2-1).
+                Desempates: diferencia de sets, diferencia de juegos y sets a favor. Pulsa en un jugador para ver sus partidos.
+            </p>`;
     }
 
-    // Una fila del marcador: nombre de la pareja, juegos de cada set y puntos obtenidos
-    function filaMarcador(p, lado, sets) {
-        const esLocal = lado === 'local';
-        const otro = esLocal ? 'visitante' : 'local';
-        const nombre = esLocal ? p.local : p.visitante;
-        const id = esLocal ? p.local_id : p.visitante_id;
-        const ganador = !!p.completado && (esLocal ? sets.local > sets.visitante : sets.visitante > sets.local);
-
-        const juegos = [];
-        if (p.completado) {
-            for (let n = 1; n <= 3; n++) {
-                const a = p[`set${n}_${lado}`];
-                const b = p[`set${n}_${otro}`];
-                if (a === null || a === undefined || b === null || b === undefined) continue;
-                juegos.push(`<span class="juego ${a > b ? 'gana' : ''}">${Number(a)}</span>`);
-            }
-        }
-        const puntos = p.completado ? Number(esLocal ? p.puntos_local : p.puntos_visitante) : null;
-
-        return `
-            <div class="marcador-fila ${ganador ? 'ganador' : ''}">
-                <span class="con-avatar nombre">${avatarPareja(id, nombre, 'xs')}<button class="ui-enlace" onclick="verPareja(${Number(id)})">${escapeHtml(nombre)}</button></span>
-                <span class="juegos">${juegos.join('')}</span>
-                <span class="puntos">${puntos === null ? '' : `${puntos} pt${puntos === 1 ? '' : 's'}`}</span>
-            </div>`;
-    }
-
-    // "6-2, 3-6, 7-5" (desde el punto de vista del local, o del equipo indicado)
-    function textoSets(p, desdeVisitante = false) {
-        const partes = [];
-        for (let n = 1; n <= 3; n++) {
-            const l = p[`set${n}_local`];
-            const v = p[`set${n}_visitante`];
-            if (l === null || l === undefined || v === null || v === undefined) continue;
-            partes.push(desdeVisitante ? `${v}-${l}` : `${l}-${v}`);
-        }
-        return partes.join(', ');
-    }
-
+    // ==================== JORNADAS ====================
     function setsGanados(p) {
         let local = 0;
         let visitante = 0;
@@ -410,278 +292,263 @@
         return { local, visitante };
     }
 
-    // Cada partido es un marcador de dos filas (una por pareja), como en las retransmisiones.
-    // El administrador abre el formulario con "Resultado" (pendiente) o "Corregir" (jugado).
-    function mostrarPartido(partido, jornada, idx) {
-        const sets = setsGanados(partido);
-        const marcador = `
-            <div class="marcador">
-                ${filaMarcador(partido, 'local', sets)}
-                ${filaMarcador(partido, 'visitante', sets)}
-            </div>`;
+    function textoSets(p, desdeVisitante = false) {
+        const partes = [];
+        for (let n = 1; n <= 3; n++) {
+            const l = p[`set${n}_local`];
+            const v = p[`set${n}_visitante`];
+            if (l === null || l === undefined || v === null || v === undefined) continue;
+            partes.push(desdeVisitante ? `${v}-${l}` : `${l}-${v}`);
+        }
+        return partes.join(', ');
+    }
 
-        if (isAdmin && editando.has(partido.id)) {
-            return `<div class="partido en-edicion">${marcador}${formularioResultado(partido, jornada, idx)}</div>`;
+    function partidosPorJornada() {
+        const jornadas = {};
+        for (const p of estado.partidos) (jornadas[p.jornada] ??= []).push(p);
+        return jornadas;
+    }
+
+    function mostrarJornadas() {
+        const container = document.getElementById('matchesContainer');
+        if (!estado.empezada) {
+            container.innerHTML = `<p class="info-text">${isAdmin
+                ? 'La liga todavía no ha empezado: añade a los jugadores (múltiplo de 4), ordénalos y pulsa «Empezar liga».'
+                : 'La liga todavía no ha empezado.'}</p>`;
+            return;
         }
 
-        let pie;
-        if (partido.completado) {
-            pie = `<span class="estado">${icono('check-circulo')} Jugado</span>`;
-            if (isAdmin) {
-                pie += `
-                    <span class="acciones">
-                        <button class="btn btn-secondary btn-sm" onclick="editarResultado(${jornada}, ${idx})">${icono('editar')}Corregir</button>
-                        <button class="btn btn-danger btn-sm" onclick="anularResultado(${jornada}, ${idx})">${icono('papelera')}Anular</button>
-                    </span>`;
-            }
-        } else {
-            pie = `<span class="estado">${icono('reloj')} Pendiente</span>`;
-            if (isAdmin) {
-                pie += `
-                    <span class="acciones">
-                        <button class="btn btn-primary btn-sm" onclick="editarResultado(${jornada}, ${idx})">${icono('mas')}Resultado</button>
-                    </span>`;
+        let html = estado.superTiebreak
+            ? `<div class="aviso-liga">${icono('pelota')}<span>El tercer set se juega como <strong>súper tie-break</strong> (a 10 puntos, diferencia de 2).</span></div>`
+            : '';
+
+        const jornadas = partidosPorJornada();
+        // La jornada en juego primero; las anteriores debajo
+        for (const jornada of Object.keys(jornadas).map(Number).sort((a, b) => b - a)) {
+            const partidos = jornadas[jornada];
+            const jugados = partidos.filter(p => p.completado).length;
+            const abierta = jornadasAbiertas.has(jornada)
+                ? jornadasAbiertas.get(jornada)
+                : jornada === estado.jornadaActual;
+            html += `
+                <div class="jornada ${abierta ? '' : 'collapsed'}" data-jornada="${jornada}">
+                    <div class="jornada-header" onclick="toggleJornada(this)" role="button" tabindex="0" aria-expanded="${abierta}"
+                         onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleJornada(this); }">
+                        <span class="jornada-titulo">
+                            ${icono('calendario')} Jornada ${jornada}
+                            <span class="jornada-progreso">${jugados}/${partidos.length} jugados</span>
+                        </span>
+                        <span class="jornada-acciones">
+                            <button class="btn-ico" title="Compartir jornada" aria-label="Compartir la jornada ${jornada}"
+                                    onclick="event.stopPropagation(); compartirJornada(${jornada})">${icono('compartir')}</button>
+                            <span class="desplegar">${icono('desplegar')}</span>
+                        </span>
+                    </div>
+                    <div class="jornada-partidos">
+                        ${partidos.map(p => mostrarPartido(p)).join('')}
+                    </div>
+                </div>`;
+        }
+        container.innerHTML = html;
+        pintarZonasComentarios();
+    }
+
+    function nombrePareja(id1, nombre1, id2, nombre2) {
+        return `<span class="con-avatar"><span class="avatares">${avatarJugador(id1, nombre1, 'xs')}${avatarJugador(id2, nombre2, 'xs')}</span><span class="pareja">`
+            + `<button class="ui-enlace" onclick="verJugador(${Number(id1)})">${escapeHtml(nombre1)}</button>`
+            + `<span class="separador">/</span>`
+            + `<button class="ui-enlace" onclick="verJugador(${Number(id2)})">${escapeHtml(nombre2)}</button>`
+            + `</span></span>`;
+    }
+
+    function filaMarcador(p, lado, sets) {
+        const esLocal = lado === 'local';
+        const otro = esLocal ? 'visitante' : 'local';
+        const ganador = !!p.completado && (esLocal ? sets.local > sets.visitante : sets.visitante > sets.local);
+        const pareja = esLocal
+            ? nombrePareja(p.local1_id, p.local1, p.local2_id, p.local2)
+            : nombrePareja(p.visitante1_id, p.visitante1, p.visitante2_id, p.visitante2);
+
+        const juegos = [];
+        if (p.completado) {
+            for (let n = 1; n <= 3; n++) {
+                const a = p[`set${n}_${lado}`];
+                const b = p[`set${n}_${otro}`];
+                if (a === null || a === undefined || b === null || b === undefined) continue;
+                juegos.push(`<span class="juego ${a > b ? 'gana' : ''}">${Number(a)}</span>`);
             }
         }
-
+        const puntos = p.completado ? Number(esLocal ? p.puntos_local : p.puntos_visitante) : null;
         return `
-            <div class="partido ${partido.completado ? 'jugado' : 'pendiente'}">
-                ${marcador}
-                <div class="partido-pie">${pie}</div>
-                ${zonaComentarios(partido.id)}
+            <div class="marcador-fila ${ganador ? 'ganador' : ''}">
+                ${pareja}
+                <span class="juegos">${juegos.join('')}</span>
+                <span class="puntos">${puntos === null ? '' : `${puntos} pt${puntos === 1 ? '' : 's'}`}</span>
             </div>`;
     }
 
-    // Formulario para registrar o corregir el resultado (al corregir, viene relleno)
-    function formularioResultado(partido, jornada, idx) {
-        const valor = v => (partido.completado && v !== null && v !== undefined) ? `value="${Number(v)}"` : '';
-        const stb = usaSuperTiebreak();
+    function mostrarPartido(p) {
+        const sets = setsGanados(p);
+        const grupo = `<span class="grupo">Grupo ${p.orden * 4 + 1}º-${p.orden * 4 + 4}º</span>`;
+        const marcador = `<div class="marcador">${filaMarcador(p, 'local', sets)}${filaMarcador(p, 'visitante', sets)}</div>`;
+        const editable = isAdmin && p.jornada === estado.jornadaActual;
+
+        if (editable && editando.has(p.id)) {
+            return `<div class="partido en-edicion">${grupo}${marcador}${formularioResultado(p)}</div>`;
+        }
+
+        let pie = p.completado
+            ? `<span class="estado">${icono('check-circulo')} Jugado</span>`
+            : `<span class="estado">${icono('reloj')} Pendiente</span>`;
+        if (editable) {
+            pie += p.completado
+                ? `<span class="acciones">
+                       <button class="btn btn-secondary btn-sm" onclick="editarResultado(${Number(p.id)})">${icono('editar')}Corregir</button>
+                       <button class="btn btn-danger btn-sm" onclick="anularResultado(${Number(p.id)})">${icono('papelera')}Anular</button>
+                   </span>`
+                : `<span class="acciones">
+                       <button class="btn btn-primary btn-sm" onclick="editarResultado(${Number(p.id)})">${icono('mas')}Resultado</button>
+                   </span>`;
+        }
+
+        return `
+            <div class="partido ${p.completado ? 'jugado' : 'pendiente'}">
+                ${grupo}
+                ${marcador}
+                <div class="partido-pie">${pie}</div>
+                ${zonaComentarios(p.id)}
+            </div>`;
+    }
+
+    function formularioResultado(p) {
+        const valor = v => (p.completado && v !== null && v !== undefined) ? `value="${Number(v)}"` : '';
+        const local = `${p.local1} / ${p.local2}`;
+        const visitante = `${p.visitante1} / ${p.visitante2}`;
         const setInput = n => {
-            const esStb = n === 3 && stb;
+            const esStb = n === 3 && estado.superTiebreak;
             const etiqueta = esStb ? 'Súper tie-break (si 1-1)' : n === 3 ? 'Set 3 (si 1-1)' : `Set ${n}`;
             const max = esStb ? 30 : 7;
-            const marcador = n === 3 ? '' : '0';
+            const marca = n === 3 ? '' : '0';
             return `
             <div class="set-card">
-                <label for="set${n}_local_${jornada}_${idx}">${etiqueta}</label>
+                <label for="set${n}_local_${p.id}">${etiqueta}</label>
                 <div class="set-inputs">
-                    <input type="number" inputmode="numeric" id="set${n}_local_${jornada}_${idx}" placeholder="${marcador}" min="0" max="${max}" step="1"
-                           aria-label="${etiqueta}: ${escapeHtml(partido.local)}" ${valor(partido[`set${n}_local`])}>
+                    <input type="number" inputmode="numeric" id="set${n}_local_${p.id}" placeholder="${marca}" min="0" max="${max}" step="1"
+                           aria-label="${etiqueta}: ${escapeHtml(local)}" ${valor(p[`set${n}_local`])}>
                     <span>-</span>
-                    <input type="number" inputmode="numeric" id="set${n}_visit_${jornada}_${idx}" placeholder="${marcador}" min="0" max="${max}" step="1"
-                           aria-label="${etiqueta}: ${escapeHtml(partido.visitante)}" ${valor(partido[`set${n}_visitante`])}>
+                    <input type="number" inputmode="numeric" id="set${n}_visit_${p.id}" placeholder="${marca}" min="0" max="${max}" step="1"
+                           aria-label="${etiqueta}: ${escapeHtml(visitante)}" ${valor(p[`set${n}_visitante`])}>
                 </div>
             </div>`;
         };
-
         return `
             <p class="info-text" style="margin: 0.25rem 0 0;">
-                Juegos de <strong>${escapeHtml(partido.local)}</strong> – <strong>${escapeHtml(partido.visitante)}</strong>
+                Juegos de <strong>${escapeHtml(local)}</strong> – <strong>${escapeHtml(visitante)}</strong>
             </p>
             <div class="sets-container">${setInput(1)}${setInput(2)}${setInput(3)}</div>
             <div class="action-buttons">
-                <button class="btn btn-secondary btn-sm" onclick="cancelarEdicion(${jornada}, ${idx})">Cancelar</button>
-                <button class="btn btn-success btn-sm" onclick="guardarResultado(${jornada}, ${idx})">
-                    ${icono('check')}${partido.completado ? 'Guardar corrección' : 'Guardar resultado'}
+                <button class="btn btn-secondary btn-sm" onclick="cancelarEdicion(${Number(p.id)})">Cancelar</button>
+                <button class="btn btn-success btn-sm" onclick="guardarResultado(${Number(p.id)})">
+                    ${icono('check')}${p.completado ? 'Guardar corrección' : 'Guardar resultado'}
                 </button>
             </div>`;
     }
 
-    async function guardarResultado(jornada, idx) {
-        if (!isAdmin) return;
-        const partido = calendario[jornada]?.[idx];
-        if (!partido) return;
+    function editarResultado(id) {
+        editando.add(id);
+        mostrarJornadas();
+        document.getElementById(`set1_local_${id}`)?.focus();
+    }
 
-        const sets = [1, 2, 3].map(n => [
-            leerNumero(`set${n}_local_${jornada}_${idx}`),
-            leerNumero(`set${n}_visit_${jornada}_${idx}`)
-        ]);
-        const validacion = validarResultado(sets, { superTiebreak: usaSuperTiebreak() });
+    function cancelarEdicion(id) {
+        editando.delete(id);
+        mostrarJornadas();
+    }
+
+    async function guardarResultado(id) {
+        const p = estado.partidos.find(x => x.id === id);
+        if (!p) return;
+        const sets = [1, 2, 3].map(n => [leerNumero(`set${n}_local_${id}`), leerNumero(`set${n}_visit_${id}`)]);
+        const validacion = validarResultado(sets, { superTiebreak: estado.superTiebreak });
         if (validacion.error) {
             notificar(validacion.error, 'error');
             return;
         }
-
-        const eraCorreccion = !!partido.completado;
         const ok = await enviarAccion(url('guardarResultado'), {
-            liga: currentLiga,
-            id: partido.id,
+            id,
             set1_local: sets[0][0], set1_visitante: sets[0][1],
             set2_local: sets[1][0], set2_visitante: sets[1][1],
             set3_local: sets[2][0], set3_visitante: sets[2][1]
         }, {
-            ok: `✅ ${eraCorreccion ? 'Resultado corregido' : 'Resultado guardado'}: ${partido.local} ${validacion.setsLocal}-${validacion.setsVisitante} ${partido.visitante}`,
+            ok: `${p.completado ? 'Resultado corregido' : 'Resultado guardado'}: ${p.local1}/${p.local2} ${validacion.setsLocal}-${validacion.setsVisitante} ${p.visitante1}/${p.visitante2}`,
             error: 'Error al guardar'
         });
-
         if (ok) {
-            editando.delete(partido.id);
-            await recargar();
+            editando.delete(id);
+            await cargar();
         }
     }
 
-    function editarResultado(jornada, idx) {
-        const partido = calendario[jornada]?.[idx];
-        if (!isAdmin || !partido) return;
-        editando.add(partido.id);
-        jornadasAbiertas.set(jornada, true);
-        mostrarCalendario();
-        document.getElementById(`set1_local_${jornada}_${idx}`)?.focus();
-    }
-
-    function cancelarEdicion(jornada, idx) {
-        const partido = calendario[jornada]?.[idx];
-        if (!partido) return;
-        editando.delete(partido.id);
-        mostrarCalendario();
-    }
-
-    async function anularResultado(jornada, idx) {
-        const partido = calendario[jornada]?.[idx];
-        if (!isAdmin || !partido) return;
-        const seguro = await confirmar(
-            `¿Anular el resultado de ${partido.local} vs ${partido.visitante}?\nEl partido volverá a quedar pendiente.`,
-            { titulo: 'Anular resultado', textoAceptar: 'Anular', peligro: true }
-        );
-        if (!seguro) return;
-
-        if (await enviarAccion(url('anularResultado'), { liga: currentLiga, id: partido.id }, { ok: '✅ Resultado anulado', error: 'Error al anular' })) {
-            editando.delete(partido.id);
-            await recargar();
+    async function anularResultado(id) {
+        const p = estado.partidos.find(x => x.id === id);
+        if (!p) return;
+        if (!await confirmar(`¿Anular el resultado de ${p.local1}/${p.local2} contra ${p.visitante1}/${p.visitante2}?\nEl partido volverá a quedar pendiente.`, {
+            titulo: 'Anular resultado', textoAceptar: 'Anular', iconoAceptar: 'papelera', peligro: true
+        })) return;
+        if (await enviarAccion(url('anularResultado'), { id }, { ok: 'Resultado anulado', error: 'Error al anular' })) {
+            editando.delete(id);
+            await cargar();
         }
-    }
-
-    async function generarCalendario() {
-        if (!isAdmin) return;
-
-        if (equipos.length < 2) {
-            notificar(`⚠️ Necesitas al menos 2 equipos. Actualmente hay ${equipos.length}.`, 'error');
-            return;
-        }
-        if (Object.keys(calendario).length > 0) {
-            const seguro = await confirmar(
-                'Ya hay un calendario. Si lo regeneras se borrarán todos los resultados y la clasificación.',
-                { titulo: 'Regenerar calendario', iconoTitulo: 'calendario', textoAceptar: 'Regenerar', peligro: true }
-            );
-            if (!seguro) return;
-        }
-
-        // El calendario (todos contra todos) se genera en el servidor
-        if (await enviarAccion(url('generarCalendario'), { liga: currentLiga }, { ok: '✅ Calendario generado', error: 'Error al generar el calendario' })) {
-            editando.clear();
-            await recargar();
-        }
-    }
-
-    async function resetearLiga() {
-        if (!isAdmin) return;
-        const seguro = await confirmar(
-            `¿Resetear el calendario y la clasificación de ${nombreLiga()}?\nSe perderán todos los resultados (las parejas se mantienen).`,
-            { titulo: 'Resetear liga', iconoTitulo: 'reiniciar', textoAceptar: 'Resetear', peligro: true }
-        );
-        if (!seguro) return;
-
-        if (await enviarAccion(url('resetLiga'), { liga: currentLiga }, { ok: '✅ Liga reseteada', error: 'Error al resetear' })) {
-            editando.clear();
-            await recargar();
-        }
-    }
-
-    // ==================== CLASIFICACIÓN ====================
-    const conSigno = n => (n > 0 ? `+${n}` : `${n}`);
-    const difSets = e => (e.sets_favor || 0) - (e.sets_contra || 0);
-    const difJuegos = e => (e.juegos_favor || 0) - (e.juegos_contra || 0);
-
-    function mostrarClasificacion() {
-        const container = document.getElementById('standingsContainer');
-
-        if (equipos.length === 0) {
-            container.innerHTML = '<p class="info-text">Todavía no hay parejas en esta liga</p>';
-            return;
-        }
-
-        // El orden (con desempates) lo calcula el servidor. Los tres primeros llevan medalla de color.
-        const signo = n => `<span class="${n > 0 ? 'positivo' : n < 0 ? 'negativo' : ''}">${conSigno(n)}</span>`;
-
-        let html = '<div class="standings-wrapper"><table class="standings-table">';
-        html += '<thead><tr>';
-        html += '<th>#</th><th>Pareja</th><th title="Partidos jugados">PJ</th><th title="Partidos ganados">PG</th>';
-        html += '<th title="Perdidos 2-1">PP1</th><th title="Perdidos 2-0">PP0</th>';
-        html += '<th title="Diferencia de sets">DS</th><th title="Diferencia de juegos">DJ</th><th>Pts</th>';
-        html += '</tr></thead><tbody>';
-
-        equipos.forEach((equipo, idx) => {
-            html += `
-                <tr>
-                    <td><span class="pos ${idx < 3 ? `pos-${idx + 1}` : ''}">${idx + 1}</span></td>
-                    <td><span class="con-avatar">${avatarPareja(equipo.id, equipo.nombre, 'sm')}<button class="ui-enlace" title="Ver partidos" onclick="verPareja(${Number(equipo.id)})">${escapeHtml(equipo.nombre)}</button></span></td>
-                    <td>${equipo.pj || 0}</td>
-                    <td>${equipo.pg || 0}</td>
-                    <td>${equipo.pp1 || 0}</td>
-                    <td>${equipo.pp0 || 0}</td>
-                    <td>${signo(difSets(equipo))}</td>
-                    <td>${signo(difJuegos(equipo))}</td>
-                    <td class="col-pts">${equipo.puntos || 0}</td>
-                </tr>
-            `;
-        });
-
-        html += '</tbody></table></div>';
-        html += `<p class="info-text" style="margin-top: 0.5rem; font-size: 0.75rem;">
-            Pulsa en una pareja para ver sus partidos. Desempates: enfrentamiento directo (si empatan dos equipos),
-            diferencia de sets, diferencia de juegos y sets a favor.
-        </p>`;
-        container.innerHTML = html;
     }
 
     // ==================== FOTOS ====================
-    // Avatar de una pareja: su foto o sus iniciales de color
-    function avatarPareja(id, nombre, tam) {
-        const equipo = equipos.find(e => e.id === id);
-        return avatar(nombre, { tipo: 'pareja', id, fotoV: equipo?.foto_v, tam });
+    // Avatar de un jugador: su foto o sus iniciales de color
+    function avatarJugador(id, nombre, tam) {
+        const jugador = estado?.jugadores.find(j => j.id === id);
+        return avatar(nombre, { tipo: 'jugador', id, fotoV: jugador?.foto_v, tam });
     }
 
-    async function fotoPareja(id) {
-        const equipo = equipos.find(e => e.id === id);
-        if (!isAdmin || !equipo) return;
-        if (await gestionarFoto({ tipo: 'pareja', id, nombre: equipo.nombre, fotoV: equipo.foto_v })) {
-            await recargar();
+    async function fotoJugador(id) {
+        const jugador = estado.jugadores.find(j => j.id === id);
+        if (!isAdmin || !jugador) return;
+        if (await gestionarFoto({ tipo: 'jugador', id, nombre: jugador.nombre, fotoV: jugador.foto_v })) {
+            await cargar();
         }
     }
 
-    // ==================== FICHA DE PAREJA ====================
-    // Partidos de una pareja vistos desde su lado
-    function partidosDe(id) {
-        return Object.values(calendario).flat()
-            .filter(p => p.local_id === id || p.visitante_id === id)
-            .sort((a, b) => a.jornada - b.jornada || a.id - b.id)
+    // ==================== FICHA DE JUGADOR ====================
+    function partidosDeJugador(id) {
+        return estado.partidos
+            .filter(p => [p.local1_id, p.local2_id, p.visitante1_id, p.visitante2_id].includes(id))
             .map(p => {
-                const esLocal = p.local_id === id;
+                const esLocal = p.local1_id === id || p.local2_id === id;
+                const companero = esLocal
+                    ? (p.local1_id === id ? p.local2 : p.local1)
+                    : (p.visitante1_id === id ? p.visitante2 : p.visitante1);
+                const rivales = esLocal ? `${p.visitante1} / ${p.visitante2}` : `${p.local1} / ${p.local2}`;
                 const sets = setsGanados(p);
                 const puntos = esLocal ? p.puntos_local : p.puntos_visitante;
                 return {
                     jornada: p.jornada,
-                    rival: esLocal ? p.visitante : p.local,
-                    rivalId: esLocal ? p.visitante_id : p.local_id,
+                    companero,
+                    rivales,
                     jugado: !!p.completado,
                     puntos,
                     marcador: esLocal ? `${sets.local}-${sets.visitante}` : `${sets.visitante}-${sets.local}`,
                     sets: textoSets(p, !esLocal),
-                    // Para WhatsApp: ✅ victoria, 🟡 derrota 2-1 (1 punto), ❌ derrota 2-0
                     icono: puntos === 3 ? '✅' : puntos === 1 ? '🟡' : '❌',
-                    // Para la web: V (victoria), D (derrota 2-1, ámbar) o D (derrota 2-0, rojo)
                     chip: puntos === 3
                         ? '<span class="racha racha-v" title="Victoria">V</span>'
                         : `<span class="racha ${puntos === 1 ? 'racha-d1' : 'racha-d0'}" title="Derrota ${puntos === 1 ? '2-1' : '2-0'}">D</span>`
                 };
-            });
+            })
+            .sort((a, b) => a.jornada - b.jornada);
     }
 
-    function verPareja(id) {
-        const equipo = equipos.find(e => e.id === id);
-        if (!equipo) return;
-        const posicion = equipos.indexOf(equipo) + 1;
-        const partidos = partidosDe(id);
+    function verJugador(id) {
+        const j = estado.clasificacion.find(c => c.id === id);
+        if (!j) return;
+        const partidos = partidosDeJugador(id);
         const jugados = partidos.filter(p => p.jugado);
         const pendientes = partidos.filter(p => !p.jugado);
         const racha = jugados.slice(-5);
@@ -690,102 +557,96 @@
         const fila = (p, derecha) => `
             <div class="pareja-partido">
                 <div>
-                    <div>vs <strong>${escapeHtml(p.rival)}</strong></div>
+                    <div>con <strong>${escapeHtml(p.companero)}</strong> contra ${escapeHtml(p.rivales)}</div>
                     <div class="detalle">Jornada ${Number(p.jornada)}</div>
                 </div>
-                <div style="text-align: right;">${derecha}</div>
+                <div style="text-align: right; white-space: nowrap;">${derecha}</div>
             </div>`;
 
-        const html = `
-            <div class="ficha-cabecera">
-                ${avatarPareja(equipo.id, equipo.nombre, 'lg')}
-                <div><strong>${escapeHtml(equipo.nombre)}</strong><span class="sub">${posicion}º · ${equipo.puntos} puntos</span></div>
-            </div>
-            <div class="pareja-stats">
-                ${stat(`${posicion}º`, 'Posición')}
-                ${stat(equipo.puntos, 'Puntos')}
-                ${stat(equipo.pj, 'Jugados')}
-                ${stat(equipo.pg, 'Ganados')}
-                ${stat(equipo.pp1, 'Perd. 2-1')}
-                ${stat(equipo.pp0, 'Perd. 2-0')}
-                ${stat(conSigno(difSets(equipo)), 'Dif. sets')}
-                ${stat(conSigno(difJuegos(equipo)), 'Dif. juegos')}
-            </div>
-            ${racha.length ? `
-                <div class="pareja-racha">
-                    <span style="color: #94a3b8;">Últimos partidos:</span>
-                    ${racha.map(p => p.chip).join('')}
-                </div>` : ''}
-            <div class="pareja-seccion">Jugados (${jugados.length})</div>
-            ${jugados.length
-                ? jugados.map(p => fila(p, `${p.chip} <strong>${p.marcador}</strong> <span class="detalle">(${escapeHtml(p.sets)})</span><div class="detalle">+${p.puntos} pts</div>`)).join('')
-                : '<p class="info-text">Todavía no ha jugado ningún partido</p>'}
-            <div class="pareja-seccion">Pendientes (${pendientes.length})</div>
-            ${pendientes.length
-                ? pendientes.map(p => fila(p, `<span class="detalle" style="display: inline-flex; align-items: center; gap: 0.3rem;">${icono('reloj')} Pendiente</span>`)).join('')
-                : '<p class="info-text">No tiene partidos pendientes</p>'}
-        `;
-
         abrirVentana({
-            titulo: 'Ficha de la pareja',
+            titulo: 'Ficha del jugador',
             iconoTitulo: 'pareja',
-            html,
-            ancho: 560,
+            ancho: 580,
+            html: `
+                <div class="ficha-cabecera">
+                    ${avatarJugador(j.id, j.nombre, 'lg')}
+                    <div><strong>${escapeHtml(j.nombre)}</strong><span class="sub">${j.posicion}º · ${j.puntos} puntos</span></div>
+                </div>
+                <div class="pareja-stats">
+                    ${stat(`${j.posicion}º`, 'Posición')}
+                    ${stat(j.puntos, 'Puntos')}
+                    ${stat(j.pj, 'Jugados')}
+                    ${stat(j.pg, 'Ganados')}
+                    ${stat(j.pp1, 'Perd. 2-1')}
+                    ${stat(j.pp0, 'Perd. 2-0')}
+                    ${stat(conSigno(difSets(j)), 'Dif. sets')}
+                    ${stat(conSigno(difJuegos(j)), 'Dif. juegos')}
+                </div>
+                ${racha.length ? `
+                    <div class="pareja-racha"><span style="color: #94a3b8;">Últimos partidos:</span>${racha.map(p => p.chip).join('')}</div>` : ''}
+                <div class="pareja-seccion">Jugados (${jugados.length})</div>
+                ${jugados.length
+                    ? jugados.map(p => fila(p, `${p.chip} <strong>${p.marcador}</strong> <span class="detalle">(${escapeHtml(p.sets)})</span><div class="detalle">+${p.puntos} pts</div>`)).join('')
+                    : '<p class="info-text">Todavía no ha jugado ningún partido</p>'}
+                ${pendientes.length ? `
+                    <div class="pareja-seccion">Pendiente</div>
+                    ${pendientes.map(p => fila(p, `<span class="detalle" style="display: inline-flex; align-items: center; gap: 0.3rem;">${icono('reloj')} Pendiente</span>`)).join('')}` : ''}
+            `,
             botones: [
-                { texto: 'Compartir', icono: 'compartir', alPulsar: () => { compartirPareja(equipo, posicion, jugados, pendientes); } },
+                { texto: 'Compartir', icono: 'compartir', alPulsar: () => { compartirJugador(j, jugados, pendientes); } },
                 { texto: 'Cerrar', clase: 'btn-primary', valor: null }
             ]
         });
     }
 
-    // ==================== COMPARTIR ====================
-    const enlaceLiga = () => `👉 ${location.origin}/liga.html?liga=${encodeURIComponent(currentLiga)}`;
+    // ==================== COMPARTIR (WhatsApp) ====================
+    const enlace = () => `👉 ${location.origin}/liga`;
 
     function compartirClasificacion() {
-        if (equipos.length === 0) {
-            notificar('No hay equipos en esta liga', 'info');
+        if (!estado || estado.clasificacion.length === 0) {
+            notificar('Todavía no hay jugadores', 'info');
             return;
         }
         const medallas = ['🥇', '🥈', '🥉'];
-        const lineas = [`🏆 *Clasificación · ${nombreLiga()}*`, ''];
-        equipos.forEach((e, i) => {
-            lineas.push(`${medallas[i] || `${i + 1}.`} ${e.nombre} — *${e.puntos} pts* (${e.pj} PJ, ${e.pg} G, DS ${conSigno(difSets(e))})`);
+        const lineas = [`🏆 *Liga · Clasificación*`];
+        if (estado.empezada) {
+            const enJuego = estado.partidos.some(p => p.jornada === estado.jornadaActual && !p.completado);
+            lineas.push(`Jornada ${estado.jornadaActual} de ${estado.totalJornadas}${enJuego ? ' (en juego)' : ''}`);
+        }
+        lineas.push('');
+        estado.clasificacion.forEach((j, i) => {
+            lineas.push(`${(estado.empezada && medallas[i]) || `${i + 1}.`} ${j.nombre} — *${j.puntos} pts* (${j.pj} PJ, ${j.pg} G)`);
         });
-        lineas.push('', enlaceLiga());
+        lineas.push('', enlace());
         compartirTexto('Compartir clasificación', lineas.join('\n'));
     }
 
     function compartirJornada(jornada) {
-        const partidos = calendario[jornada] || [];
-        const lineas = [`📅 *Jornada ${jornada} · ${nombreLiga()}*`, ''];
+        const partidos = partidosPorJornada()[jornada] || [];
+        const lineas = [`📅 *Liga · Jornada ${jornada}*`, ''];
         for (const p of partidos) {
+            const local = `${p.local1} / ${p.local2}`;
+            const visitante = `${p.visitante1} / ${p.visitante2}`;
             if (p.completado) {
                 const s = setsGanados(p);
-                const local = s.local > s.visitante ? `*${p.local}*` : p.local;
-                const visitante = s.visitante > s.local ? `*${p.visitante}*` : p.visitante;
-                lineas.push(`✅ ${local} ${s.local}-${s.visitante} ${visitante} (${textoSets(p)})`);
+                lineas.push(`✅ ${s.local > s.visitante ? `*${local}*` : local} ${s.local}-${s.visitante} ${s.visitante > s.local ? `*${visitante}*` : visitante} (${textoSets(p)})`);
             } else {
-                lineas.push(`⏳ ${p.local} vs ${p.visitante}`);
+                lineas.push(`⏳ ${local} vs ${visitante}`);
             }
         }
-        lineas.push('', enlaceLiga());
+        lineas.push('', enlace());
         compartirTexto(`Compartir jornada ${jornada}`, lineas.join('\n'));
     }
 
-    function compartirPareja(equipo, posicion, jugados, pendientes) {
-        const lineas = [
-            `🎾 *${equipo.nombre}* · ${nombreLiga()}`,
-            `${posicion}º con ${equipo.puntos} pts (${equipo.pj} PJ, ${equipo.pg} G)`,
-            ''
-        ];
-        for (const p of jugados) lineas.push(`${p.icono} J${p.jornada} vs ${p.rival}: ${p.marcador} (${p.sets})`);
-        for (const p of pendientes) lineas.push(`⏳ J${p.jornada} vs ${p.rival}`);
-        lineas.push('', enlaceLiga());
-        compartirTexto(`Compartir ${equipo.nombre}`, lineas.join('\n'));
+    function compartirJugador(j, jugados, pendientes) {
+        const lineas = [`🎾 *${j.nombre}* · Liga`, `${j.posicion}º con ${j.puntos} pts (${j.pj} PJ, ${j.pg} G)`, ''];
+        for (const p of jugados) lineas.push(`${p.icono} J${p.jornada} con ${p.companero} vs ${p.rivales}: ${p.marcador} (${p.sets})`);
+        for (const p of pendientes) lineas.push(`⏳ J${p.jornada} con ${p.companero} vs ${p.rivales}`);
+        lineas.push('', enlace());
+        compartirTexto(`Compartir ${j.nombre}`, lineas.join('\n'));
     }
 
     // ==================== UTILIDADES ====================
-    // Plegar/desplegar una jornada y recordarlo mientras no se cambie de liga
     window.toggleJornada = function(element) {
         const jornada = element.parentElement;
         const abierta = jornada.classList.toggle('collapsed') === false;
@@ -793,17 +654,15 @@
         jornadasAbiertas.set(Number(jornada.dataset.jornada), abierta);
     };
 
-    window.eliminarEquipo = eliminarEquipo;
-    window.renombrarEquipo = renombrarEquipo;
-    window.guardarResultado = guardarResultado;
+    window.moverJugador = moverJugador;
+    window.renombrarJugador = renombrarJugador;
+    window.eliminarJugador = eliminarJugador;
     window.editarResultado = editarResultado;
     window.cancelarEdicion = cancelarEdicion;
+    window.guardarResultado = guardarResultado;
     window.anularResultado = anularResultado;
-    window.verPareja = verPareja;
-    window.fotoPareja = fotoPareja;
+    window.verJugador = verJugador;
+    window.fotoJugador = fotoJugador;
     window.compartirJornada = compartirJornada;
-    window.renombrarLiga = renombrarLiga;
-    window.eliminarLiga = eliminarLiga;
 
-    // Iniciar
     init();

@@ -1,13 +1,28 @@
-    function abrirModal() {
-        document.getElementById('loginModal').classList.add('active');
+    // ==================== VENTANA DE AJUSTES ====================
+    // Acceso de administrador e instrucciones para instalar la app (Android e iPhone)
+    const ajustesModal = document.getElementById('ajustesModal');
+
+    function abrirAjustes() {
         document.getElementById('adminPassword').value = '';
         document.getElementById('loginError').textContent = '';
+        ajustesModal.classList.add('active');
+        if (!getAdminToken()) document.getElementById('adminPassword').focus();
     }
 
-    function cerrarModal() {
-        document.getElementById('loginModal').classList.remove('active');
+    function cerrarAjustes() {
+        ajustesModal.classList.remove('active');
+        document.getElementById('ajustesBtn').focus();
     }
 
+    document.getElementById('ajustesBtn').addEventListener('click', abrirAjustes);
+    document.getElementById('cerrarAjustesBtn').addEventListener('click', cerrarAjustes);
+    ajustesModal.addEventListener('click', e => { if (e.target === ajustesModal) cerrarAjustes(); });
+    document.addEventListener('keydown', e => {
+        // Si hay una confirmación abierta encima (cerrar sesión), Escape solo cierra esa
+        if (e.key === 'Escape' && ajustesModal.classList.contains('active') && !document.querySelector('.ui-fondo')) cerrarAjustes();
+    });
+
+    // ==================== ACCESO DE ADMINISTRADOR ====================
     async function iniciarSesion() {
         const password = document.getElementById('adminPassword').value;
         const errorDiv = document.getElementById('loginError');
@@ -23,9 +38,10 @@
             const data = await apiFetch('/api/login', { method: 'POST', body: { password }, autenticar: false });
             if (data.success && data.token) {
                 guardarSesion(data.token);
-                cerrarModal();
+                document.getElementById('adminPassword').value = '';
+                errorDiv.textContent = '';
                 mostrarEstadoSesion();
-                notificar('✅ Acceso concedido. Ahora puedes gestionar ligas y torneos.');
+                notificar('✅ Acceso concedido. Ahora puedes gestionar la liga.');
             } else {
                 errorDiv.textContent = '❌ ' + (data.error || 'Contraseña incorrecta');
             }
@@ -37,12 +53,12 @@
         }
     }
 
-    // ==================== SESIÓN ====================
-    // Muestra "Inicia sesión" o "Cerrar sesión" según haya un token válido
+    // Muestra "Entrar" o "Cerrar sesión" según haya un token válido; el engranaje lleva un punto si hay sesión
     function mostrarEstadoSesion() {
         const token = getAdminToken();
         document.getElementById('adminLoggedOut').style.display = token ? 'none' : 'block';
         document.getElementById('adminLoggedIn').style.display = token ? 'block' : 'none';
+        document.getElementById('ajustesBtn').classList.toggle('con-sesion', !!token);
         if (token) {
             const caduca = new Date(Number(token.split('.')[0]));
             const hora = caduca.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -50,6 +66,20 @@
             cargarCodigoComentarios();
         }
     }
+
+    async function salir() {
+        const seguro = await confirmar('¿Cerrar la sesión de administrador?', { titulo: 'Cerrar sesión', iconoTitulo: 'salir', textoAceptar: 'Cerrar sesión' });
+        if (!seguro) return;
+        sessionStorage.removeItem(AUTH_KEY);
+        mostrarEstadoSesion();
+        notificar('👋 Sesión cerrada');
+    }
+
+    document.getElementById('adminLogoutBtn').addEventListener('click', salir);
+    document.getElementById('confirmLoginBtn').addEventListener('click', iniciarSesion);
+    document.getElementById('adminPassword').addEventListener('keydown', e => {
+        if (e.key === 'Enter') iniciarSesion();
+    });
 
     // ==================== CÓDIGO PARA COMENTAR ====================
     function mostrarEstadoCodigo(codigo) {
@@ -88,61 +118,51 @@
         if (e.key === 'Enter') guardarCodigoComentarios();
     });
 
-    async function salir() {
-        const seguro = await confirmar('¿Cerrar la sesión de administrador?', { titulo: 'Cerrar sesión', iconoTitulo: 'salir', textoAceptar: 'Cerrar sesión' });
-        if (!seguro) return;
-        sessionStorage.removeItem(AUTH_KEY);
-        mostrarEstadoSesion();
-        notificar('👋 Sesión cerrada');
-    }
-
     // ==================== INSTALAR COMO APP (PWA) ====================
+    // Android/Chrome (y ordenador): el navegador avisa con "beforeinstallprompt" y se usa nuestro botón.
+    // iPhone/iPad: Safari no lo permite, así que solo se explican los pasos.
     let solicitudInstalacion = null;
 
-    window.addEventListener('beforeinstallprompt', (e) => {
+    // El iPad moderno se presenta como Mac, por eso se mira también si tiene pantalla táctil
+    const esIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    function mostrarYaInstalada() {
+        document.getElementById('installPlataformas').style.display = 'none';
+        document.getElementById('installYa').style.display = 'block';
+    }
+
+    if (window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches) {
+        mostrarYaInstalada();
+    } else if (esIos) {
+        // Primero los pasos del dispositivo que se está usando
+        const ios = document.getElementById('installIos');
+        ios.parentNode.prepend(ios);
+    }
+
+    window.addEventListener('beforeinstallprompt', e => {
         e.preventDefault();               // mostrar nuestro botón en lugar del aviso del navegador
         solicitudInstalacion = e;
-        document.getElementById('installSection').style.display = 'block';
+        document.getElementById('installAppBtn').style.display = '';
+        document.getElementById('pasosAndroid').style.display = 'none';
     });
 
     window.addEventListener('appinstalled', () => {
         solicitudInstalacion = null;
-        document.getElementById('installSection').style.display = 'none';
+        mostrarYaInstalada();
         notificar('✅ Pádel GO instalada');
     });
-
-    // iPhone/iPad: Safari no permite un botón propio, así que se explican los pasos a mano.
-    // (El iPad moderno se presenta como Mac, por eso se mira también si tiene pantalla táctil.)
-    const esIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
-        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const yaInstalada = window.navigator.standalone === true
-        || window.matchMedia('(display-mode: standalone)').matches;
-    if (esIos && !yaInstalada) {
-        document.getElementById('installAppBtn').style.display = 'none';
-        document.getElementById('installIos').style.display = 'block';
-        document.getElementById('installSection').style.display = 'block';
-    }
 
     document.getElementById('installAppBtn').addEventListener('click', async () => {
         if (!solicitudInstalacion) return;
         solicitudInstalacion.prompt();
-        await solicitudInstalacion.userChoice;
+        const { outcome } = await solicitudInstalacion.userChoice;
         solicitudInstalacion = null;
-        document.getElementById('installSection').style.display = 'none';
-    });
-
-    // Eventos
-    document.getElementById('adminLogoutBtn').addEventListener('click', salir);
-    document.getElementById('adminLoginBtn').addEventListener('click', abrirModal);
-    document.getElementById('confirmLoginBtn').addEventListener('click', iniciarSesion);
-    document.getElementById('adminPassword').addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') iniciarSesion();
-    });
-
-    // Cerrar modal al hacer clic fuera
-    window.addEventListener('click', (e) => {
-        const modal = document.getElementById('loginModal');
-        if (e.target === modal) cerrarModal();
+        if (outcome !== 'accepted') {
+            // El aviso solo se puede usar una vez: se vuelve a los pasos manuales
+            document.getElementById('installAppBtn').style.display = 'none';
+            document.getElementById('pasosAndroid').style.display = '';
+        }
     });
 
     mostrarEstadoSesion();

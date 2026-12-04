@@ -1,5 +1,5 @@
 // ==================== COMENTARIOS EN LOS PARTIDOS ====================
-// Lo usan liga.js, individual.js y torneo.js. Requiere api.js y ui.js.
+// Lo usa liga.js. Requiere api.js y ui.js.
 //
 //   iniciarComentarios('liga', id => 'Título del partido')   // una vez, al cargar la página
 //   zonaComentarios(id)               // hueco dentro de cada partido (con el último comentario)

@@ -1,4 +1,4 @@
-# 🎾 Pádel GO · Ligas y torneos de pádel
+# 🎾 Pádel GO · Liga de pádel
 
 <div align="center">
   <img src="https://img.shields.io/badge/Cloudflare_Pages-F38020?style=for-the-badge&logo=cloudflare&logoColor=white"/>
@@ -12,35 +12,29 @@
 
 ## 📋 Descripción
 
-Aplicación web completa para la **gestión profesional de ligas y torneos de pádel**. Permite administrar múltiples ligas, generar calendarios automáticos (round-robin), registrar resultados con sistema de puntuación 3/1/0, y organizar torneos de eliminación directa con sorteo aleatorio.
+Aplicación web para llevar una **liga de pádel en la que las parejas cambian cada jornada**: cada jugador puntúa por su cuenta y, en cada grupo de 4 de la clasificación, el 1º y el 3º juegan contra el 2º y el 4º.
+
+> La web solo tiene la portada y la página **Liga** (`/liga`, antes "Liga individual" en `/individual`). La liga por parejas y el torneo se han quitado de la web; su API y sus datos se conservan en el servidor. Las direcciones antiguas `/individual` y `/torneo` redirigen (`public/_redirects`).
 
 El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless en **Cloudflare Pages Functions** con base de datos **Cloudflare D1** (SQLite).
 <br>
 
 ### 🎯 Características Principales
 
-- ✅ **Ligas configurables**: Crea, renombra o elimina ligas desde la app (por defecto: Masculino Avanzado, Intermedio, Iniciación y Femenino). Cada liga tiene su enlace (`liga.html?liga=...`)
-- ✅ **CRUD completo de equipos**: Añadir, renombrar y eliminar parejas fácilmente
-- ✅ **Calendario automático**: Sistema round-robin (todos contra todos)
+- ✅ **Parejas nuevas cada jornada**: En cada grupo de 4 de la clasificación, el 1º y el 3º juegan contra el 2º y el 4º (jornada 1 con el orden que fija el administrador). 10 jornadas, jugadores en múltiplos de 4
 - ✅ **Resultados al mejor de 3 sets**: Registro detallado por set; solo se aceptan sets reales de pádel (6-0 a 6-4, 7-5 o 7-6)
-- ✅ **Súper tie-break opcional**: Cada liga y cada torneo puede jugar el tercer set como súper tie-break (a 10 puntos, diferencia de 2). En la clasificación cuenta como un set y como un juego (1-0)
-- ✅ **Corrección de resultados**: Los resultados se pueden corregir o anular (en el torneo, mientras el ganador no haya jugado la ronda siguiente)
-- ✅ **Sistema de puntuación 3/1/0**: Victoria 3 pts, Derrota 2-1 → 1 pt, Derrota 2-0 → 0 pts
-- ✅ **Clasificación automática con desempates**: Puntos → enfrentamiento directo (empate entre dos) → diferencia de sets → diferencia de juegos → sets a favor
-- ✅ **Torneo eliminación directa**: Octavos → Cuartos → Semifinal → Final
-- ✅ **Liga individual**: Cada jugador puntúa por su cuenta y las parejas cambian cada jornada: en cada grupo de 4 de la clasificación, el 1º y el 3º juegan contra el 2º y el 4º (jornada 1 con el orden que fija el administrador). 10 jornadas, jugadores en múltiplos de 4
-- ✅ **Fotos y avatares**: El administrador pone una foto a cada pareja (liga) y a cada jugador (liga individual); el móvil la recorta y la reduce (256 px, unos 10-40 KB) antes de subirla. Sin foto, y en el torneo y los comentarios, se muestran las iniciales en un círculo de color
-- ✅ **Comentarios en cada partido**: Los jugadores comentan con un código que el administrador fija en la portada y comparte en el grupo. Cada partido muestra el número de comentarios y el último; el administrador puede borrarlos
-- ✅ **Sorteo aleatorio con descansos**: Admite cualquier número de equipos; los descansos avanzan automáticamente
-- ✅ **Árbol visual del torneo**: Muestra todas las rondas
-- ✅ **Historial de torneos**: Los torneos terminados se archivan con su campeón y subcampeón y se puede consultar su cuadro
-- ✅ **Ficha de cada pareja**: Estadísticas, últimos resultados, partidos jugados y pendientes
-- ✅ **Compartir por WhatsApp**: Clasificación, jornadas, fichas de pareja y cuadro del torneo en texto listo para pegar (o copiar)
-- ✅ **App instalable (PWA)**: Se puede añadir a la pantalla de inicio del móvil y abre sin conexión con los últimos datos guardados
+- ✅ **Súper tie-break opcional**: El tercer set se puede jugar como súper tie-break (a 10 puntos, diferencia de 2)
+- ✅ **Corrección de resultados**: Los resultados se pueden corregir o anular, y se puede deshacer la última jornada
+- ✅ **Clasificación automática**: Se calcula a partir de los resultados, así que siempre es coherente
+- ✅ **Fotos y avatares**: El administrador pone una foto a cada jugador; el móvil la recorta y la reduce (256 px, unos 10-40 KB) antes de subirla. Sin foto se muestran las iniciales en un círculo de color
+- ✅ **Comentarios en cada partido**: Los jugadores comentan con un código que el administrador fija en los ajustes y comparte en el grupo. Cada partido muestra el número de comentarios y el último; el administrador puede borrarlos
+- ✅ **Ficha de cada jugador**: Estadísticas, partidos jugados y pendientes
+- ✅ **Compartir por WhatsApp**: Clasificación, jornadas y fichas en texto listo para pegar (o copiar)
+- ✅ **Ajustes en la portada**: El botón del engranaje abre el acceso de administrador y las instrucciones para instalar la app
+- ✅ **App instalable (PWA)**: En Android (Chrome) con el botón *Instalar app* o desde el menú ⋮; en iPhone/iPad desde Safari con *Compartir → Añadir a pantalla de inicio*. Abre sin conexión con los últimos datos guardados
 - ✅ **Login seguro**: Contraseña verificada en el servidor, token firmado con caducidad y límite de intentos
 - ✅ **Persistencia de datos**: Base de datos Cloudflare D1
 - ✅ **Diseño responsive**: Adaptado a móviles, tablets y ordenadores
-- ✅ **Glassmorphism moderno**: Efectos visuales atractivos
 <br>
 
 ## 🚀 Demo
@@ -57,29 +51,11 @@ El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless 
 
 <div align="center">
   
-| Página principal | Clasificación con desempates |
+| Liga | Móvil |
 |:---:|:---:|
-| ![Página principal](./docs/capturas/index.png) | ![Clasificación](./docs/capturas/liga.png) |
+| ![Liga](./docs/capturas/individual.png) | <img src="./docs/capturas/movil.png" alt="Móvil" width="260"> |
 
-| Calendario | Ficha de pareja |
-|:---:|:---:|
-| ![Calendario](./docs/capturas/calendario.png) | ![Ficha de pareja](./docs/capturas/ficha_pareja.png) |
-
-| Compartir por WhatsApp | Cuadro del torneo |
-|:---:|:---:|
-| ![Compartir](./docs/capturas/compartir.png) | ![Torneo](./docs/capturas/torneo.png) |
-
-| Historial de torneos | Gestión de la liga (admin) |
-|:---:|:---:|
-| ![Historial](./docs/capturas/historial.png) | ![Gestión de la liga](./docs/capturas/gestion_liga.png) |
-
-| Gestión del torneo (admin) | Móvil |
-|:---:|:---:|
-| ![Gestión del torneo](./docs/capturas/gestion_torneo.png) | <img src="./docs/capturas/movil.png" alt="Móvil" width="260"> |
-
-| Liga individual |
-|:---:|
-| ![Liga individual](./docs/capturas/individual.png) |
+> Algunas capturas son de antes de quitar la liga por parejas y el torneo de la web.
 
 </div>
 <br>
@@ -103,25 +79,20 @@ El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless 
 padel_app/
 |
 ├──📁 public/                 # Lo único que se publica como web estática
-|   ├──📄 index.html          # Página principal (login + navegación)
-|   ├──📄 liga.html           # Gestión de ligas
-|   ├──📄 torneo.html         # Gestión de torneos
-|   ├──📄 individual.html     # Liga individual
+|   ├──📄 index.html          # Portada (ajustes: acceso de administrador e instalar la app)
+|   ├──📄 liga.html           # La liga: clasificación, jornadas y gestión
+|   ├──📄 _redirects          # Redirige las direcciones antiguas (/individual, /torneo)
 |   ├──📁 js/
 |   |   ├──📄 api.js          # Sesión, llamadas a la API y validación (compartido)
 |   |   ├──📄 ui.js           # Iconos, avisos, ventanas, carga y compartir (compartido)
 |   |   ├──📄 index.js
 |   |   ├──📄 liga.js
-|   |   ├──📄 torneo.js
-|   |   ├──📄 individual.js
-|   |   └──📄 comentarios.js  # Comentarios en los partidos (compartido)
+|   |   └──📄 comentarios.js  # Comentarios en los partidos
 |   ├──📁 css/
 |   |   ├──📄 base.css        # Diseño común: barra de navegación, tarjetas, botones, iconos
 |   |   ├──📄 comun.css       # Avisos, ventanas, ficha de pareja
 |   |   ├──📄 index.css
-|   |   ├──📄 liga.css
-|   |   ├──📄 torneo.css
-|   |   └──📄 individual.css
+|   |   └──📄 liga.css
 |   ├──📁 img/                # iconos.svg (iconos de la interfaz) e icons/ (iconos de la app)
 |   ├──📄 manifest.webmanifest # Datos para instalar la web como app
 |   └──📄 sw.js               # Service worker: funcionamiento sin conexión
