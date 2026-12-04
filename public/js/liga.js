@@ -29,6 +29,7 @@
             // Calendario: jornadas
             $('generateRoundBtn')?.addEventListener('click', generarJornada);
             $('undoRoundBtn')?.addEventListener('click', deshacerJornada);
+            $('archiveLeagueBtn')?.addEventListener('click', archivarLiga);
             $('resetIndividualBtn')?.addEventListener('click', resetear);
             $('superTiebreakIndividual')?.addEventListener('change', cambiarSuperTiebreak);
         }
@@ -166,11 +167,17 @@
         document.getElementById('undoRoundBtn').style.display = estado.empezada ? '' : 'none';
         document.getElementById('superTiebreakIndividual').checked = estado.superTiebreak;
 
+        // Archivar: en cuanto hay algún resultado; al terminar la liga pasa a ser la acción principal
+        const archivar = $('archiveLeagueBtn');
+        archivar.style.display = estado.partidos.some(p => p.completado) ? '' : 'none';
+        archivar.classList.toggle('btn-primary', estado.terminada);
+        archivar.classList.toggle('btn-secondary', !estado.terminada);
+
         let titulo;
         let detalle = '';
         if (estado.terminada) {
             titulo = t('Liga terminada ({n} jornadas)', { n: estado.totalJornadas });
-            detalle = t('Para empezar otra con los mismos jugadores, resetéala.');
+            detalle = t('Archívala para guardarla en el historial y empezar otra con los mismos jugadores.');
         } else if (!estado.empezada) {
             titulo = t('Sin empezar');
             detalle = t('Liga de {n} jornadas.', { n: estado.totalJornadas });
@@ -216,6 +223,22 @@
         })) return;
         if (await enviarAccion(url('deshacerJornada'), {}, { ok: t('Jornada {n} borrada', { n: j }), error: t('No se ha podido deshacer') })) {
             await cargar();
+        }
+    }
+
+    // Guarda la liga en el historial (clasificación y resultados) y vacía las jornadas
+    async function archivarLiga() {
+        const sugerido = t('Liga {fecha}', { fecha: new Date().toLocaleDateString(LOCALE) });
+        const nombre = await pedirTexto(
+            t('Se guardarán la clasificación y los resultados en el historial y se vaciarán las jornadas para empezar otra liga con los mismos jugadores. Nombre de la liga:'),
+            sugerido, { titulo: t('Archivar liga'), iconoTitulo: 'archivar', textoAceptar: t('Archivar') });
+        if (nombre === null) return;
+        const data = await enviarAccion(url('archivarLiga'), { nombre }, { error: t('Error al archivar') });
+        if (data) {
+            editando.clear();
+            jornadasAbiertas.clear();
+            await cargar();
+            notificar(t('«{nombre}» guardada en el historial', { nombre: data.nombre }));
         }
     }
 
