@@ -786,11 +786,12 @@ async function handleComentarios(request, env, url, action) {
     const db = env.DB;
     switch (action) {
         case 'getConteo': {
-            // Número de comentarios y el último de cada partido de un tipo (para mostrarlo en cada partido)
+            // Número de comentarios y el último de cada partido de un tipo (para mostrarlo en cada partido).
+            // ultimo_en: cuándo se escribió el último (para marcar los recientes)
             const tipo = validarTipo(url.searchParams.get('tipo'));
             const [filas, codigo] = await Promise.all([
                 db.prepare(`
-                    SELECT c.partido_id, COUNT(*) AS total,
+                    SELECT c.partido_id, COUNT(*) AS total, MAX(c.creado_en) AS ultimo_en,
                            (SELECT u.autor FROM comentarios u WHERE u.tipo = c.tipo AND u.partido_id = c.partido_id ORDER BY u.id DESC LIMIT 1) AS ultimo_autor,
                            (SELECT u.texto FROM comentarios u WHERE u.tipo = c.tipo AND u.partido_id = c.partido_id ORDER BY u.id DESC LIMIT 1) AS ultimo_texto
                     FROM comentarios c
@@ -801,7 +802,7 @@ async function handleComentarios(request, env, url, action) {
             ]);
             const partidos = {};
             for (const f of filas.results) {
-                partidos[f.partido_id] = { total: f.total, ultimo_autor: f.ultimo_autor, ultimo_texto: f.ultimo_texto };
+                partidos[f.partido_id] = { total: f.total, ultimo_autor: f.ultimo_autor, ultimo_texto: f.ultimo_texto, ultimo_en: f.ultimo_en };
             }
             return json({ success: true, data: { activos: !!codigo, partidos } });
         }

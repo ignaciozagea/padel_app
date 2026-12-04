@@ -309,45 +309,147 @@ body.ui-ocupado { cursor: progress; }
 /* ---------- Comentarios en los partidos (js/comentarios.js) ---------- */
 .zona-comentarios:empty { display: none; }
 
-/* Zona dentro de cada partido: número y último comentario */
+/* Zona dentro de cada partido: destaca para que se vea que hay conversación */
+.zona-comentarios { margin-top: 0.6rem; }
+
 .btn-zona-comentarios {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.7rem;
     width: 100%;
-    padding: 0.45rem 0.6rem;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px dashed rgba(148, 163, 184, 0.25);
-    border-radius: 10px;
-    color: var(--texto-suave, #94a3b8);
+    padding: 0.6rem 0.75rem;
+    border-radius: 14px;
     font: inherit;
-    font-size: 0.78rem;
     text-align: left;
     cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.15s;
 }
 
-.btn-zona-comentarios:hover { background: rgba(56, 189, 248, 0.08); border-color: rgba(56, 189, 248, 0.35); }
-.btn-zona-comentarios .ico { color: #38bdf8; }
+.btn-zona-comentarios:active { transform: scale(0.99); }
+.btn-zona-comentarios:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+
+/* Con comentarios: burbuja de color con el último mensaje */
+.btn-zona-comentarios.con-comentarios {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(139, 92, 246, 0.12));
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.1);
+    color: #e2e8f0;
+}
+
+.btn-zona-comentarios.con-comentarios:hover {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(139, 92, 246, 0.18));
+    border-color: rgba(56, 189, 248, 0.7);
+    box-shadow: 0 6px 20px rgba(56, 189, 248, 0.18);
+}
+
+/* Comentario de las últimas 24 horas: borde dorado */
+.btn-zona-comentarios.reciente { border-color: rgba(250, 204, 21, 0.55); }
+
+.btn-zona-comentarios .burbuja {
+    position: relative;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 50%;
+    background: rgba(56, 189, 248, 0.22);
+    color: #38bdf8;
+}
+
+.btn-zona-comentarios .burbuja .ico { width: 1.15rem; height: 1.15rem; }
 
 .btn-zona-comentarios .total {
-    padding: 0 0.4rem;
+    position: absolute;
+    top: -0.35rem;
+    right: -0.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.2rem;
+    height: 1.2rem;
+    padding: 0 0.3rem;
+    border: 2px solid #0f172a;
     border-radius: 999px;
-    background: rgba(56, 189, 248, 0.18);
-    color: #e0f2fe;
-    font-weight: 700;
-    font-size: 0.72rem;
+    background: #38bdf8;
+    color: #020617;
+    font-size: 0.68rem;
+    font-weight: 800;
 }
 
 .btn-zona-comentarios .ultimo {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
 }
 
-.btn-zona-comentarios .ultimo strong { color: #e2e8f0; font-weight: 600; }
-.btn-zona-comentarios .ultimo.vacio { font-style: italic; }
+.btn-zona-comentarios .ultimo-cabecera {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+}
+
+.btn-zona-comentarios .ultimo-cabecera strong { color: #f8fafc; font-weight: 700; }
+.btn-zona-comentarios .cuando { color: #94a3b8; font-size: 0.72rem; }
+
+.btn-zona-comentarios .nuevo {
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: rgba(250, 204, 21, 0.18);
+    color: #facc15;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+/* El texto del último comentario, en dos líneas como mucho */
+.btn-zona-comentarios .ultimo-texto {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    color: #cbd5e1;
+    font-size: 0.88rem;
+    line-height: 1.35;
+}
+
+.btn-zona-comentarios .ver {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
+    color: #38bdf8;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.btn-zona-comentarios .ver .ico { width: 1rem; height: 1rem; transform: rotate(-90deg); }
+
+/* Sin comentarios: botón claro para empezar a comentar */
+.btn-zona-comentarios.sin-comentarios {
+    justify-content: center;
+    gap: 0.45rem;
+    background: rgba(56, 189, 248, 0.07);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #7dd3fc;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.btn-zona-comentarios.sin-comentarios:hover {
+    background: rgba(56, 189, 248, 0.15);
+    border-color: rgba(56, 189, 248, 0.6);
+    color: #e0f2fe;
+}
+
+.btn-zona-comentarios.sin-comentarios .ico { color: #38bdf8; }
 
 /* Versión compacta (cuadro del torneo) */
 .btn-comentarios {
