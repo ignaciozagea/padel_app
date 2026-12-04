@@ -186,6 +186,9 @@ body.ui-ocupado { cursor: progress; }
 
 .card-cabecera h2 { margin-bottom: 0; }
 
+/* El progreso ("Jornada 2 de 10") va a la derecha, junto a los botones si los hay */
+.card-cabecera .progreso-liga { margin-left: auto; }
+
 .ui-enlace {
     background: none;
     border: none;

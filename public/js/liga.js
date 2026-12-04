@@ -1,6 +1,8 @@
 // ==================== LIGA ====================
 // Cada jugador puntúa por su cuenta. En cada jornada se hacen grupos de 4 por orden (jornada 1: orden que
 // fija el administrador; después: clasificación) y en cada grupo el 1º y el 3º juegan contra el 2º y el 4º.
+// Lo usan dos páginas: clasificacion.html (tabla y jugadores) y calendario.html (jornadas y resultados).
+// Cada parte solo se pinta si su contenedor está en la página.
     const API_URL = '/api/individual';
 
     let isAdmin = false;
@@ -9,6 +11,7 @@
     const jornadasAbiertas = new Map();
 
     const url = action => `${API_URL}?action=${action}`;
+    const $ = id => document.getElementById(id);
 
     // ==================== INICIALIZACIÓN ====================
     function init() {
@@ -16,18 +19,21 @@
         document.getElementById('adminPanel').style.display = isAdmin ? 'block' : 'none';
         document.getElementById('adminBadge').style.display = isAdmin ? 'flex' : 'none';
 
-        document.getElementById('shareStandingsBtn').addEventListener('click', compartirClasificacion);
+        $('shareStandingsBtn')?.addEventListener('click', compartirClasificacion);
         if (isAdmin) {
-            document.getElementById('addPlayerBtn').addEventListener('click', agregarJugador);
-            document.getElementById('playerName').addEventListener('keypress', e => {
+            // Clasificación: jugadores
+            $('addPlayerBtn')?.addEventListener('click', agregarJugador);
+            $('playerName')?.addEventListener('keypress', e => {
                 if (e.key === 'Enter') agregarJugador();
             });
-            document.getElementById('generateRoundBtn').addEventListener('click', generarJornada);
-            document.getElementById('undoRoundBtn').addEventListener('click', deshacerJornada);
-            document.getElementById('resetIndividualBtn').addEventListener('click', resetear);
-            document.getElementById('superTiebreakIndividual').addEventListener('change', cambiarSuperTiebreak);
+            // Calendario: jornadas
+            $('generateRoundBtn')?.addEventListener('click', generarJornada);
+            $('undoRoundBtn')?.addEventListener('click', deshacerJornada);
+            $('resetIndividualBtn')?.addEventListener('click', resetear);
+            $('superTiebreakIndividual')?.addEventListener('change', cambiarSuperTiebreak);
         }
-        iniciarComentarios('individual', tituloPartido);
+        // Los comentarios van en los partidos, que solo están en el calendario
+        if ($('matchesContainer')) iniciarComentarios('individual', tituloPartido);
         cargar();
     }
 
@@ -48,7 +54,7 @@
             }
         } catch (error) {
             console.error('Error cargando la liga:', error);
-            document.getElementById('standingsContainer').innerHTML =
+            ($('standingsContainer') || $('matchesContainer')).innerHTML =
                 `<p class="info-text" style="color: #f87171;">${t('Error de conexión con el servidor')}</p>`;
         }
     }
@@ -62,7 +68,7 @@
 
     // ==================== JUGADORES (administración) ====================
     function mostrarJugadores() {
-        if (!isAdmin) return;
+        if (!isAdmin || !$('playersList')) return;
         const lista = document.getElementById('playersList');
         const info = document.getElementById('playersInfo');
         const jugadores = estado.jugadores;
@@ -148,8 +154,8 @@
     // ==================== JORNADAS (administración) ====================
     function mostrarPanelJornadas() {
         const progreso = estado.empezada ? t('Jornada {j} de {total}', { j: estado.jornadaActual, total: estado.totalJornadas }) : t('Sin empezar');
-        document.getElementById('progresoLiga').textContent = estado.terminada ? t('Liga terminada') : progreso;
-        if (!isAdmin) return;
+        if ($('progresoLiga')) $('progresoLiga').textContent = estado.terminada ? t('Liga terminada') : progreso;
+        if (!isAdmin || !$('generateRoundBtn')) return;
 
         const n = estado.jugadores.length;
         const siguiente = estado.jornadaActual + 1;
@@ -244,7 +250,8 @@
     const difJuegos = e => e.juegos_favor - e.juegos_contra;
 
     function mostrarClasificacion() {
-        const container = document.getElementById('standingsContainer');
+        const container = $('standingsContainer');
+        if (!container) return;
         const tabla = estado.clasificacion;
 
         if (tabla.length === 0) {
@@ -311,7 +318,8 @@
     }
 
     function mostrarJornadas() {
-        const container = document.getElementById('matchesContainer');
+        const container = $('matchesContainer');
+        if (!container) return;
         if (!estado.empezada) {
             container.innerHTML = `<p class="info-text">${isAdmin
                 ? t('La liga todavía no ha empezado: añade a los jugadores (múltiplo de 4), ordénalos y pulsa «Empezar liga».')
@@ -601,7 +609,7 @@
     }
 
     // ==================== COMPARTIR (WhatsApp) ====================
-    const enlace = () => `👉 ${location.origin}/liga`;
+    const enlace = pagina => `👉 ${location.origin}/${pagina}`;
 
     function compartirClasificacion() {
         if (!estado || estado.clasificacion.length === 0) {
@@ -618,7 +626,7 @@
         estado.clasificacion.forEach((j, i) => {
             lineas.push(`${(estado.empezada && medallas[i]) || `${i + 1}.`} ${j.nombre} — *${j.puntos} pts* ${t('({pj} PJ, {pg} G)', { pj: j.pj, pg: j.pg })}`);
         });
-        lineas.push('', enlace());
+        lineas.push('', enlace('clasificacion'));
         compartirTexto(t('Compartir clasificación'), lineas.join('\n'));
     }
 
@@ -635,7 +643,7 @@
                 lineas.push(`⏳ ${local} vs ${visitante}`);
             }
         }
-        lineas.push('', enlace());
+        lineas.push('', enlace('calendario'));
         compartirTexto(t('Compartir jornada {n}', { n: jornada }), lineas.join('\n'));
     }
 
@@ -647,7 +655,7 @@
         ];
         for (const p of jugados) lineas.push(`${p.icono} ${t('J{j} con {companero} vs {rivales}', { j: p.jornada, companero: p.companero, rivales: p.rivales })}: ${p.marcador} (${p.sets})`);
         for (const p of pendientes) lineas.push(`⏳ ${t('J{j} con {companero} vs {rivales}', { j: p.jornada, companero: p.companero, rivales: p.rivales })}`);
-        lineas.push('', enlace());
+        lineas.push('', enlace('clasificacion'));
         compartirTexto(t('Compartir {nombre}', { nombre: j.nombre }), lineas.join('\n'));
     }
 

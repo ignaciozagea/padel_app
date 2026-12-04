@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Liga · Pádel GO</title>
-    <meta name="description" content="Liga de pádel: parejas nuevas cada jornada según la clasificación">
+    <title>Clasificación · Pádel GO</title>
+    <meta name="description" content="Clasificación de la liga de pádel: cada jornada cambian las parejas según la clasificación">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/liga.css">
@@ -30,7 +30,8 @@
         </a>
         <nav class="menu" aria-label="Secciones">
             <a href="/"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#inicio"></use></svg>Inicio</a>
-            <a href="/liga" aria-current="page"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#trofeo"></use></svg>Liga</a>
+            <a href="/clasificacion" aria-current="page"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#trofeo"></use></svg>Clasificación</a>
+            <a href="/calendario"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#calendario"></use></svg>Calendario</a>
         </nav>
         <div class="admin-badge" id="adminBadge" style="display: none;">
             <svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#corona"></use></svg>
@@ -42,11 +43,11 @@
     </header>
 
     <div class="page-head">
-        <h1><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#trofeo"></use></svg>Liga</h1>
+        <h1><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#trofeo"></use></svg>Clasificación</h1>
         <p>Cada jornada cambian las parejas según la clasificación: en cada grupo de 4, el 1º y el 3º juegan contra el 2º y el 4º</p>
     </div>
 
-    <!-- Panel de administración -->
+    <!-- Panel de administración: jugadores y su orden -->
     <div id="adminPanel" style="display: none;">
         <div class="admin-grid">
             <div class="card">
@@ -60,55 +61,24 @@
                 <ol id="playersList" class="lista-orden"></ol>
                 <div class="info-text" id="playersInfo"></div>
             </div>
-
-            <div class="card">
-                <h2><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#ajustes"></use></svg>Jornadas</h2>
-                <p class="estado-liga" id="estadoLiga"></p>
-                <div class="form-group">
-                    <button class="btn btn-primary" id="generateRoundBtn">
-                        <svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#calendario"></use></svg><span>Empezar liga</span>
-                    </button>
-                    <button class="btn btn-secondary" id="undoRoundBtn" style="display: none;">
-                        <svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#volver"></use></svg>Deshacer última jornada
-                    </button>
-                    <button class="btn btn-danger" id="resetIndividualBtn">
-                        <svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#reiniciar"></use></svg>Resetear liga
-                    </button>
-                </div>
-                <div class="info-text" id="generateHint"></div>
-                <label class="ui-opcion">
-                    <input type="checkbox" id="superTiebreakIndividual">
-                    <span>Tercer set como <strong>súper tie-break</strong> (a 10 puntos, diferencia de 2)</span>
-                </label>
-            </div>
         </div>
     </div>
 
-    <!-- Clasificación -->
     <section class="card">
         <div class="card-cabecera">
             <h2><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#medalla"></use></svg>Clasificación</h2>
+            <span class="progreso-liga" id="progresoLiga"></span>
             <button class="btn btn-secondary btn-sm" id="shareStandingsBtn">
                 <svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#compartir"></use></svg>Compartir
             </button>
         </div>
         <div id="standingsContainer"></div>
     </section>
-
-    <!-- Jornadas -->
-    <section class="card">
-        <div class="card-cabecera">
-            <h2><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#calendario"></use></svg>Jornadas</h2>
-            <span class="progreso-liga" id="progresoLiga"></span>
-        </div>
-        <div id="matchesContainer"></div>
-    </section>
 </div>
 
 <script src="js/i18n.js"></script>
 <script src="js/api.js"></script>
 <script src="js/ui.js"></script>
-<script src="js/comentarios.js"></script>
 <script src="js/liga.js"></script>
 
 </body>
