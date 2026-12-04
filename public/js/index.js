@@ -111,6 +111,18 @@
         notificar('✅ Pádel GO instalada');
     });
 
+    // iPhone/iPad: Safari no permite un botón propio, así que se explican los pasos a mano.
+    // (El iPad moderno se presenta como Mac, por eso se mira también si tiene pantalla táctil.)
+    const esIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const yaInstalada = window.navigator.standalone === true
+        || window.matchMedia('(display-mode: standalone)').matches;
+    if (esIos && !yaInstalada) {
+        document.getElementById('installAppBtn').style.display = 'none';
+        document.getElementById('installIos').style.display = 'block';
+        document.getElementById('installSection').style.display = 'block';
+    }
+
     document.getElementById('installAppBtn').addEventListener('click', async () => {
         if (!solicitudInstalacion) return;
         solicitudInstalacion.prompt();
