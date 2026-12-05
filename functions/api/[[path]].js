@@ -861,14 +861,25 @@ async function handleComentarios(request, env, url, action) {
 // el administrador; después: clasificación) y se hacen grupos de 4: el 1º y el 3º juegan contra el 2º y el 4º.
 const JORNADAS_INDIVIDUAL = 10;
 
-async function estadoIndividual(db) {
+// Hay dos ligas con las mismas reglas: masculina y femenina (?liga=...). Sin indicarla se usa la masculina,
+// que es donde quedó la liga única de antes (así siguen funcionando las versiones de la web en caché).
+const LIGAS_INDIVIDUAL = ['masculina', 'femenina'];
+
+function validarLigaIndividual(valor) {
+    const liga = valor ?? 'masculina';
+    if (!LIGAS_INDIVIDUAL.includes(liga)) throw new HttpError(400, 'Liga no válida');
+    return liga;
+}
+
+async function estadoIndividual(db, liga) {
     const [jugadores, partidos, config] = await Promise.all([
         db.prepare(`
             SELECT j.id, j.nombre, j.orden, f.actualizado_en AS foto_v
             FROM individual_jugadores j
             LEFT JOIN fotos f ON f.tipo = 'jugador' AND f.ref_id = j.id
+            WHERE j.liga = ?
             ORDER BY j.orden, j.id
-        `).all(),
+        `).bind(liga).all(),
         db.prepare(`
             SELECT p.*,
                    l1.nombre AS local1, l2.nombre AS local2,
@@ -878,9 +889,10 @@ async function estadoIndividual(db) {
             JOIN individual_jugadores l2 ON l2.id = p.local2_id
             JOIN individual_jugadores v1 ON v1.id = p.visitante1_id
             JOIN individual_jugadores v2 ON v2.id = p.visitante2_id
+            WHERE p.liga = ?
             ORDER BY p.jornada, p.orden
-        `).all(),
-        db.prepare('SELECT super_tiebreak FROM individual_config WHERE id = 1').first()
+        `).bind(liga).all(),
+        db.prepare('SELECT super_tiebreak FROM individual_config WHERE liga = ?').bind(liga).first()
     ]);
     const lista = partidos.results;
     const jornadaActual = lista.reduce((max, p) => Math.max(max, p.jornada), 0);
@@ -930,16 +942,16 @@ function clasificacionIndividual(jugadores, partidos) {
         .map((s, i) => ({ ...s, posicion: i + 1 }));
 }
 
-async function obtenerJugador(db, id) {
-    const jugador = await db.prepare('SELECT * FROM individual_jugadores WHERE id = ?').bind(id).first();
+async function obtenerJugador(db, liga, id) {
+    const jugador = await db.prepare('SELECT * FROM individual_jugadores WHERE id = ? AND liga = ?').bind(id, liga).first();
     if (!jugador) throw new HttpError(404, 'Jugador no encontrado');
     return jugador;
 }
 
-async function comprobarNombreLibreJugador(db, nombre, exceptoId = 0) {
+async function comprobarNombreLibreJugador(db, liga, nombre, exceptoId = 0) {
     const existe = await db.prepare(
-        'SELECT 1 FROM individual_jugadores WHERE LOWER(nombre) = LOWER(?) AND id <> ?'
-    ).bind(nombre, exceptoId).first();
+        'SELECT 1 FROM individual_jugadores WHERE liga = ? AND LOWER(nombre) = LOWER(?) AND id <> ?'
+    ).bind(liga, nombre, exceptoId).first();
     if (existe) throw new HttpError(409, 'Ya hay un jugador con ese nombre');
 }
 
@@ -950,8 +962,8 @@ function exigirNoEmpezada(estado) {
 }
 
 // Partido de la última jornada (las anteriores ya no se pueden tocar: de ellas salen las parejas siguientes)
-async function partidoEditable(db, id) {
-    const estado = await estadoIndividual(db);
+async function partidoEditable(db, liga, id) {
+    const estado = await estadoIndividual(db, liga);
     const partido = estado.partidos.find(p => p.id === Number(id));
     if (!partido) throw new HttpError(404, 'Partido no encontrado');
     if (partido.jornada !== estado.jornadaActual) {
@@ -961,9 +973,10 @@ async function partidoEditable(db, id) {
 }
 
 async function handleIndividual(request, db, url, action) {
+    const liga = validarLigaIndividual(url.searchParams.get('liga'));
     switch (action) {
         case 'getEstado': {
-            const estado = await estadoIndividual(db);
+            const estado = await estadoIndividual(db, liga);
             const n = estado.jugadores.length;
             const puedeGenerar = estado.jornadaActual === 0
                 ? n >= 4 && n % 4 === 0
@@ -971,6 +984,7 @@ async function handleIndividual(request, db, url, action) {
             return json({
                 success: true,
                 data: {
+                    liga,
                     jugadores: estado.jugadores,
                     clasificacion: clasificacionIndividual(estado.jugadores, estado.partidos),
                     partidos: estado.partidos,
@@ -987,28 +1001,28 @@ async function handleIndividual(request, db, url, action) {
         case 'addJugador': {
             const data = await leerJson(request);
             const nombre = validarNombre(data.nombre);
-            exigirNoEmpezada(await estadoIndividual(db));
-            await comprobarNombreLibreJugador(db, nombre);
+            exigirNoEmpezada(await estadoIndividual(db, liga));
+            await comprobarNombreLibreJugador(db, liga, nombre);
             await db.prepare(`
-                INSERT INTO individual_jugadores (nombre, orden)
-                VALUES (?, (SELECT COALESCE(MAX(orden), -1) + 1 FROM individual_jugadores))
-            `).bind(nombre).run();
+                INSERT INTO individual_jugadores (liga, nombre, orden)
+                VALUES (?, ?, (SELECT COALESCE(MAX(orden), -1) + 1 FROM individual_jugadores WHERE liga = ?))
+            `).bind(liga, nombre, liga).run();
             return json({ success: true });
         }
 
         case 'renameJugador': {
             const data = await leerJson(request);
-            const jugador = await obtenerJugador(db, data.id);
+            const jugador = await obtenerJugador(db, liga, data.id);
             const nombre = validarNombre(data.nombre);
-            await comprobarNombreLibreJugador(db, nombre, jugador.id);
+            await comprobarNombreLibreJugador(db, liga, nombre, jugador.id);
             await db.prepare('UPDATE individual_jugadores SET nombre = ? WHERE id = ?').bind(nombre, jugador.id).run();
             return json({ success: true });
         }
 
         case 'deleteJugador': {
             const data = await leerJson(request);
-            const jugador = await obtenerJugador(db, data.id);
-            exigirNoEmpezada(await estadoIndividual(db));
+            const jugador = await obtenerJugador(db, liga, data.id);
+            exigirNoEmpezada(await estadoIndividual(db, liga));
             await db.batch([
                 db.prepare('DELETE FROM individual_jugadores WHERE id = ?').bind(jugador.id),
                 limpiarFotos(db, 'jugador')
@@ -1019,7 +1033,7 @@ async function handleIndividual(request, db, url, action) {
         case 'ordenarJugadores': {
             // Orden inicial (el de la jornada 1): lista completa de ids en el orden deseado
             const data = await leerJson(request);
-            const estado = await estadoIndividual(db);
+            const estado = await estadoIndividual(db, liga);
             exigirNoEmpezada(estado);
             const ids = Array.isArray(data.ids) ? data.ids.map(Number) : [];
             const actuales = estado.jugadores.map(j => j.id);
@@ -1033,7 +1047,7 @@ async function handleIndividual(request, db, url, action) {
         }
 
         case 'generarJornada': {
-            const estado = await estadoIndividual(db);
+            const estado = await estadoIndividual(db, liga);
             const n = estado.jugadores.length;
             let ranking;
 
@@ -1055,13 +1069,13 @@ async function handleIndividual(request, db, url, action) {
             // Grupos de 4 por orden: 1º y 3º contra 2º y 4º
             const jornada = estado.jornadaActual + 1;
             const insertar = db.prepare(`
-                INSERT INTO individual_partidos (jornada, orden, local1_id, local2_id, visitante1_id, visitante2_id)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO individual_partidos (liga, jornada, orden, local1_id, local2_id, visitante1_id, visitante2_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
             `);
             const batch = [];
             for (let g = 0; g < ranking.length / 4; g++) {
                 const [primero, segundo, tercero, cuarto] = ranking.slice(g * 4, g * 4 + 4);
-                batch.push(insertar.bind(jornada, g, primero.id, tercero.id, segundo.id, cuarto.id));
+                batch.push(insertar.bind(liga, jornada, g, primero.id, tercero.id, segundo.id, cuarto.id));
             }
             await db.batch(batch);
             return json({ success: true, jornada });
@@ -1069,14 +1083,14 @@ async function handleIndividual(request, db, url, action) {
 
         case 'deshacerJornada': {
             // Borra la última jornada si todavía no tiene resultados (p. ej. generada por error)
-            const estado = await estadoIndividual(db);
+            const estado = await estadoIndividual(db, liga);
             if (estado.jornadaActual === 0) throw new HttpError(409, 'No hay ninguna jornada que deshacer');
             const conResultado = estado.partidos.some(p => p.jornada === estado.jornadaActual && p.completado);
             if (conResultado) {
                 throw new HttpError(409, `La jornada ${estado.jornadaActual} ya tiene resultados: anúlalos antes de deshacerla`);
             }
             await db.batch([
-                db.prepare('DELETE FROM individual_partidos WHERE jornada = ?').bind(estado.jornadaActual),
+                db.prepare('DELETE FROM individual_partidos WHERE liga = ? AND jornada = ?').bind(liga, estado.jornadaActual),
                 limpiarComentarios(db, 'individual')
             ]);
             return json({ success: true, jornada: estado.jornadaActual });
@@ -1085,7 +1099,7 @@ async function handleIndividual(request, db, url, action) {
         case 'guardarResultado': {
             // Registra un resultado nuevo o corrige uno de la última jornada
             const data = await leerJson(request);
-            const { estado, partido } = await partidoEditable(db, data.id);
+            const { estado, partido } = await partidoEditable(db, liga, data.id);
             const { sets, setsLocal, setsVisitante } = analizarSets(data, { superTiebreak: estado.superTiebreak });
             const { puntosLocal, puntosVisitante } = puntosPartido(setsLocal, setsVisitante);
 
@@ -1109,7 +1123,7 @@ async function handleIndividual(request, db, url, action) {
 
         case 'anularResultado': {
             const data = await leerJson(request);
-            const { partido } = await partidoEditable(db, data.id);
+            const { partido } = await partidoEditable(db, liga, data.id);
             await db.prepare(`
                 UPDATE individual_partidos
                 SET completado = 0,
@@ -1126,13 +1140,13 @@ async function handleIndividual(request, db, url, action) {
             // Guarda en el historial cómo ha quedado la liga (clasificación y resultados, con los nombres de
             // ahora) y vacía las jornadas para empezar otra con los mismos jugadores
             const data = await leerJson(request);
-            const estado = await estadoIndividual(db);
+            const estado = await estadoIndividual(db, liga);
             if (!estado.partidos.some(p => p.completado)) {
                 throw new HttpError(409, 'No hay resultados que guardar: juega al menos un partido antes de archivar la liga');
             }
             const ahora = Date.now();
             const nombre = data.nombre === undefined || String(data.nombre).trim() === ''
-                ? `Liga ${new Date(ahora).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' })}`
+                ? `Liga ${liga} ${new Date(ahora).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' })}`
                 : validarNombre(data.nombre);
 
             const clasificacion = clasificacionIndividual(estado.jugadores, estado.partidos).map(j => ({
@@ -1150,13 +1164,13 @@ async function handleIndividual(request, db, url, action) {
 
             await db.batch([   // todo o nada: no puede quedar archivada sin vaciar, ni vaciada sin archivar
                 db.prepare(`
-                    INSERT INTO individual_historial (nombre, archivada_en, jornadas, terminada, num_jugadores,
+                    INSERT INTO individual_historial (liga, nombre, archivada_en, jornadas, terminada, num_jugadores,
                                                       campeon, subcampeon, tercero, clasificacion, partidos)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `).bind(nombre, ahora, estado.jornadaActual, terminada ? 1 : 0, clasificacion.length,
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `).bind(liga, nombre, ahora, estado.jornadaActual, terminada ? 1 : 0, clasificacion.length,
                     clasificacion[0]?.nombre ?? null, clasificacion[1]?.nombre ?? null, clasificacion[2]?.nombre ?? null,
                     JSON.stringify(clasificacion), JSON.stringify(partidos)),
-                db.prepare('DELETE FROM individual_partidos'),
+                db.prepare('DELETE FROM individual_partidos WHERE liga = ?').bind(liga),
                 limpiarComentarios(db, 'individual')
             ]);
             return json({ success: true, nombre });
@@ -1167,14 +1181,15 @@ async function handleIndividual(request, db, url, action) {
             const result = await db.prepare(`
                 SELECT id, nombre, archivada_en, jornadas, terminada, num_jugadores, campeon, subcampeon, tercero
                 FROM individual_historial
+                WHERE liga = ?
                 ORDER BY archivada_en DESC, id DESC
-            `).all();
+            `).bind(liga).all();
             return json({ success: true, data: result.results, totalJornadas: JORNADAS_INDIVIDUAL });
         }
 
         case 'getLigaArchivada': {
-            const fila = await db.prepare('SELECT * FROM individual_historial WHERE id = ?')
-                .bind(Number(url.searchParams.get('id'))).first();
+            const fila = await db.prepare('SELECT * FROM individual_historial WHERE id = ? AND liga = ?')
+                .bind(Number(url.searchParams.get('id')), liga).first();
             if (!fila) throw new HttpError(404, 'Liga no encontrada');
             return json({
                 success: true,
@@ -1185,7 +1200,7 @@ async function handleIndividual(request, db, url, action) {
 
         case 'borrarLigaArchivada': {
             const data = await leerJson(request);
-            const fila = await db.prepare('SELECT id FROM individual_historial WHERE id = ?').bind(Number(data.id)).first();
+            const fila = await db.prepare('SELECT id FROM individual_historial WHERE id = ? AND liga = ?').bind(Number(data.id), liga).first();
             if (!fila) throw new HttpError(404, 'Liga no encontrada');
             await db.prepare('DELETE FROM individual_historial WHERE id = ?').bind(fila.id).run();
             return json({ success: true });
@@ -1193,15 +1208,15 @@ async function handleIndividual(request, db, url, action) {
 
         case 'resetIndividual': {
             // Borra todas las jornadas; los jugadores y su orden se conservan
-            await db.batch([db.prepare('DELETE FROM individual_partidos'), limpiarComentarios(db, 'individual')]);
+            await db.batch([db.prepare('DELETE FROM individual_partidos WHERE liga = ?').bind(liga), limpiarComentarios(db, 'individual')]);
             return json({ success: true });
         }
 
         case 'configurar': {
             const data = await leerJson(request);
             if (typeof data.super_tiebreak !== 'boolean') throw new HttpError(400, 'Opción no válida');
-            await db.prepare('UPDATE individual_config SET super_tiebreak = ? WHERE id = 1')
-                .bind(data.super_tiebreak ? 1 : 0).run();
+            await db.prepare('UPDATE individual_config SET super_tiebreak = ? WHERE liga = ?')
+                .bind(data.super_tiebreak ? 1 : 0, liga).run();
             return json({ success: true });
         }
 

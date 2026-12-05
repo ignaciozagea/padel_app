@@ -6,9 +6,9 @@
     <title>Clasificación · Pádel GO</title>
     <meta name="description" content="Clasificación de la liga de pádel: cada jornada cambian las parejas según la clasificación">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/base.css">
-    <link rel="stylesheet" href="css/liga.css">
-    <link rel="stylesheet" href="css/comun.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/liga.css">
+    <link rel="stylesheet" href="/css/comun.css">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" type="image/png" sizes="32x32" href="/img/icons/favicon-32.png">
@@ -30,9 +30,9 @@
         </a>
         <nav class="menu" aria-label="Secciones">
             <a href="/"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#inicio"></use></svg>Inicio</a>
-            <a href="/clasificacion" aria-current="page"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#trofeo"></use></svg>Clasificación</a>
-            <a href="/calendario"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#calendario"></use></svg>Calendario</a>
-            <a href="/historial"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#historial"></use></svg>Historial</a>
+            <a href="clasificacion" aria-current="page"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#trofeo"></use></svg>Clasificación</a>
+            <a href="calendario"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#calendario"></use></svg>Calendario</a>
+            <a href="historial"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#historial"></use></svg>Historial</a>
         </nav>
         <div class="admin-badge" id="adminBadge" style="display: none;">
             <svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#corona"></use></svg>
@@ -44,6 +44,10 @@
     </header>
 
     <div class="page-head">
+        <nav class="selector-liga" aria-label="Liga">
+            <a data-liga="masculina" href="/masculina/clasificacion"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#masculino"></use></svg>Liga masculina</a>
+            <a data-liga="femenina" href="/femenina/clasificacion"><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#femenino"></use></svg>Liga femenina</a>
+        </nav>
         <h1><svg class="ico" aria-hidden="true"><use href="/img/iconos.svg#trofeo"></use></svg>Clasificación</h1>
         <p>Cada jornada cambian las parejas según la clasificación: en cada grupo de 4, el 1º y el 3º juegan contra el 2º y el 4º</p>
     </div>
@@ -77,10 +81,10 @@
     </section>
 </div>
 
-<script src="js/i18n.js"></script>
-<script src="js/api.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/liga.js"></script>
+<script src="/js/i18n.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/liga.js"></script>
 
 </body>
 </html>

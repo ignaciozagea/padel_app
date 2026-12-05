@@ -14,7 +14,7 @@
 
 Aplicación web para llevar una **liga de pádel en la que las parejas cambian cada jornada**: cada jugador puntúa por su cuenta y, en cada grupo de 4 de la clasificación, el 1º y el 3º juegan contra el 2º y el 4º.
 
-> La web tiene cuatro páginas: la portada, **Clasificación** (`/clasificacion`: la tabla y, para el administrador, los jugadores), **Calendario** (`/calendario`: un botón por jornada, del 1 al 10, que muestra los partidos y resultados de esa jornada y, para el administrador, generar, deshacer, archivar o resetear jornadas) e **Historial** (`/historial`: las ligas archivadas). La liga por parejas y el torneo se han quitado de la web; su API y sus datos se conservan en el servidor. Las direcciones antiguas `/liga`, `/individual` y `/torneo` redirigen (`public/_redirects`).
+> Hay dos ligas con las mismas reglas y los datos separados: **liga masculina** (`/masculina/...`) y **liga femenina** (`/femenina/...`). La portada lleva a cada una, y cada liga tiene tres páginas: **Clasificación** (`/masculina/clasificacion`: la tabla y, para el administrador, los jugadores), **Calendario** (`/calendario`: un botón por jornada, del 1 al 10, que muestra los partidos y resultados de esa jornada y, para el administrador, generar, deshacer, archivar o resetear jornadas) e **Historial** (`/masculina/historial`: las ligas archivadas). Las tres páginas están una sola vez en `public/ligas/` y `public/_redirects` las sirve para las dos ligas; la liga sale de la dirección y viaja a la API como `?liga=masculina|femenina` (sin ella, la masculina). La liga por parejas y el torneo se han quitado de la web; su API y sus datos se conservan en el servidor. Las direcciones antiguas (`/clasificacion`, `/calendario`, `/historial`, `/liga`, `/individual`, `/torneo`) redirigen; las de la liga, a la masculina, que es donde quedó la liga única de antes.
 
 El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless en **Cloudflare Pages Functions** con base de datos **Cloudflare D1** (SQLite).
 <br>
@@ -82,10 +82,11 @@ padel_app/
 |
 ├──📁 public/                 # Lo único que se publica como web estática
 |   ├──📄 index.html          # Portada (ajustes: acceso de administrador e instalar la app)
-|   ├──📄 clasificacion.html  # Clasificación y, para el administrador, los jugadores
-|   ├──📄 calendario.html     # Jornadas, partidos y resultados, y su gestión
-|   ├──📄 historial.html      # Ligas archivadas: podio, clasificación final y resultados
-|   ├──📄 _redirects          # Redirige las direcciones antiguas (/individual, /torneo)
+|   ├──📂 ligas/              # Páginas de cada liga (servidas como /masculina/... y /femenina/...)
+|   |   ├──📄 clasificacion.html  # Clasificación y, para el administrador, los jugadores
+|   |   ├──📄 calendario.html     # Jornadas, partidos y resultados, y su gestión
+|   |   └──📄 historial.html      # Ligas archivadas: podio, clasificación final y resultados
+|   ├──📄 _redirects          # Sirve las páginas de cada liga y redirige las direcciones antiguas
 |   ├──📁 js/
 |   |   ├──📄 i18n.js         # Idioma: diccionario español → inglés y t()
 |   |   ├──📄 api.js          # Sesión, llamadas a la API y validación (compartido)
@@ -118,7 +119,8 @@ padel_app/
 |   ├──📄 0008_liga_individual.sql
 |   ├──📄 0009_comentarios.sql
 |   ├──📄 0010_fotos.sql
-|   └──📄 0011_historial_ligas.sql
+|   ├──📄 0011_historial_ligas.sql
+|   └──📄 0012_liga_masculina_femenina.sql
 |
 ├──📁 docs/capturas/          # Capturas de pantalla del README (no se publican)
 ├──📁 tests/                  # Tests automáticos (node:test + SQLite en memoria)

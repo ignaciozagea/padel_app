@@ -1,21 +1,25 @@
 // ==================== LIGA ====================
 // Cada jugador puntúa por su cuenta. En cada jornada se hacen grupos de 4 por orden (jornada 1: orden que
 // fija el administrador; después: clasificación) y en cada grupo el 1º y el 3º juegan contra el 2º y el 4º.
-// Lo usan dos páginas: clasificacion.html (tabla y jugadores) y calendario.html (jornadas y resultados).
+// Lo usan dos páginas: clasificacion.html (tabla y jugadores) y calendario.html (jornadas y resultados), en
+// public/ligas/. Se sirven como /masculina/... y /femenina/...: cada liga tiene sus jugadores y jornadas.
 // Cada parte solo se pinta si su contenedor está en la página.
     const API_URL = '/api/individual';
+    const LIGA = ligaDeLaPagina();
+    const NOMBRE_LIGA = t(LIGA === 'femenina' ? 'Liga femenina' : 'Liga masculina');
 
     let isAdmin = false;
     let estado = null;          // respuesta de getEstado
     const editando = new Set(); // ids de partidos con el formulario de resultado abierto
     let jornadaVista = null;    // jornada elegida en los botones del calendario (null: la que está en juego)
 
-    const url = action => `${API_URL}?action=${action}`;
+    const url = action => `${API_URL}?action=${action}&liga=${LIGA}`;
     const $ = id => document.getElementById(id);
 
     // ==================== INICIALIZACIÓN ====================
     function init() {
         isAdmin = esAdmin();
+        pintarSelectorLiga();
         document.getElementById('adminPanel').style.display = isAdmin ? 'block' : 'none';
         document.getElementById('adminBadge').style.display = isAdmin ? 'flex' : 'none';
 
@@ -228,7 +232,7 @@
 
     // Guarda la liga en el historial (clasificación y resultados) y vacía las jornadas
     async function archivarLiga() {
-        const sugerido = t('Liga {fecha}', { fecha: new Date().toLocaleDateString(LOCALE) });
+        const sugerido = `${NOMBRE_LIGA} ${new Date().toLocaleDateString(LOCALE)}`;
         const nombre = await pedirTexto(
             t('Se guardarán la clasificación y los resultados en el historial y se vaciarán las jornadas para empezar otra liga con los mismos jugadores. Nombre de la liga:'),
             sugerido, { titulo: t('Archivar liga'), iconoTitulo: 'archivar', textoAceptar: t('Archivar') });
@@ -643,7 +647,7 @@
     }
 
     // ==================== COMPARTIR (WhatsApp) ====================
-    const enlace = pagina => `👉 ${location.origin}/${pagina}`;
+    const enlace = pagina => `👉 ${location.origin}/${LIGA}/${pagina}`;
 
     function compartirClasificacion() {
         if (!estado || estado.clasificacion.length === 0) {
@@ -651,7 +655,7 @@
             return;
         }
         const medallas = ['🥇', '🥈', '🥉'];
-        const lineas = [t('🏆 *Liga · Clasificación*')];
+        const lineas = [t('🏆 *{liga} · Clasificación*', { liga: NOMBRE_LIGA })];
         if (estado.empezada) {
             const enJuego = estado.partidos.some(p => p.jornada === estado.jornadaActual && !p.completado);
             lineas.push(t('Jornada {j} de {total}', { j: estado.jornadaActual, total: estado.totalJornadas }) + (enJuego ? t(' (en juego)') : ''));
@@ -666,7 +670,7 @@
 
     function compartirJornada(jornada) {
         const partidos = partidosPorJornada()[jornada] || [];
-        const lineas = [t('📅 *Liga · Jornada {n}*', { n: jornada }), ''];
+        const lineas = [t('📅 *{liga} · Jornada {n}*', { liga: NOMBRE_LIGA, n: jornada }), ''];
         for (const p of partidos) {
             const local = `${p.local1} / ${p.local2}`;
             const visitante = `${p.visitante1} / ${p.visitante2}`;
@@ -683,7 +687,7 @@
 
     function compartirJugador(j, jugados, pendientes) {
         const lineas = [
-            t('🎾 *{nombre}* · Liga', { nombre: j.nombre }),
+            t('🎾 *{nombre}* · {liga}', { nombre: j.nombre, liga: NOMBRE_LIGA }),
             t('{pos} con {pts} pts ({pj} PJ, {pg} G)', { pos: ordinal(j.posicion), pts: j.puntos, pj: j.pj, pg: j.pg }),
             ''
         ];
