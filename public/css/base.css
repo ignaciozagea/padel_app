@@ -52,8 +52,8 @@ body {
     max-width: 1280px;
     margin: 0 auto;
     padding: 1rem 1.5rem 3rem;
-    /* iPhone: con viewport-fit=cover y la barra de estado translúcida, la página empieza debajo del reloj
-       y de la muesca. Las zonas seguras dejan sitio para que la cabecera no quede tapada. */
+    /* iPhone: la app instalada usa la barra de estado opaca («black»), así que la página empieza debajo
+       del reloj. Las zonas seguras quedan como respaldo (muesca en horizontal, barra de inicio). */
     padding-top: calc(1rem + env(safe-area-inset-top, 0px));
     padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
     padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
