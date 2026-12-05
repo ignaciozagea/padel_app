@@ -52,6 +52,12 @@ body {
     max-width: 1280px;
     margin: 0 auto;
     padding: 1rem 1.5rem 3rem;
+    /* iPhone: con viewport-fit=cover y la barra de estado translúcida, la página empieza debajo del reloj
+       y de la muesca. Las zonas seguras dejan sitio para que la cabecera no quede tapada. */
+    padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+    padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* ---------- Iconos (img/iconos.svg) ---------- */
@@ -74,6 +80,13 @@ body {
     padding: 0.5rem 0 1rem;
     margin-bottom: 1.5rem;
     border-bottom: 1px solid var(--borde);
+    /* Capa propia por encima del fondo: en Safari (iOS) los círculos difuminados y animados
+       se pintaban encima de la cabecera como una neblina */
+    position: relative;
+    z-index: 2;
+    isolation: isolate;
+    -webkit-transform: translateZ(0);
+    transform: translateZ(0);
 }
 
 .marca {

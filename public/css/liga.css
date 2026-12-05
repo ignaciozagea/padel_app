@@ -81,7 +81,7 @@
     gap: 0.75rem;
     padding: 0.65rem 0.75rem 0.65rem 1rem;
     background: rgba(56, 189, 248, 0.07);
-    cursor: pointer;
+    cursor: default;
     user-select: none;
 }
 
@@ -104,9 +104,39 @@
     gap: 0.25rem;
 }
 
-.jornada-acciones .desplegar { transition: transform 0.2s; }
-.collapsed .jornada-acciones .desplegar { transform: rotate(-90deg); }
-.collapsed .jornada-partidos { display: none; }
+/* ---------- Botones de jornada (1 a 10) ---------- */
+.selector-jornadas {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+}
+
+.btn-jornada {
+    height: 2.75rem;
+    min-width: 0;
+    border-radius: 12px;
+    border: 1px solid var(--borde);
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--texto);
+    font: inherit;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, transform 0.1s;
+}
+
+.btn-jornada:hover:not(:disabled) { border-color: rgba(56, 189, 248, 0.5); }
+.btn-jornada:active:not(:disabled) { transform: scale(0.95); }
+.btn-jornada.jugada { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); color: #a7f3d0; }
+.btn-jornada.en-juego { background: rgba(217, 242, 74, 0.1); border-color: rgba(217, 242, 74, 0.4); color: #ecfccb; }
+.btn-jornada.futura { color: var(--texto-suave); opacity: 0.45; cursor: not-allowed; }
+.btn-jornada[aria-selected="true"] {
+    background: linear-gradient(135deg, var(--acento), var(--acento-2));
+    border-color: transparent;
+    color: #0f172a;
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+}
 
 .jornada-partidos {
     display: grid;
@@ -269,6 +299,7 @@
 @media (max-width: 640px) {
     .admin-grid { grid-template-columns: 1fr; gap: 1rem; }
     .jornada-partidos { grid-template-columns: 1fr; padding: 0.5rem; }
+    .selector-jornadas { grid-template-columns: repeat(5, 1fr); }
 
     /* En el móvil la tabla cabe entera: se ocultan PP1 y PP0 (están en la ficha de cada pareja)
        para que siempre se vean los puntos sin desplazar la tabla */
