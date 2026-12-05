@@ -160,35 +160,6 @@ body {
     margin-bottom: 1.5rem;
 }
 
-/* Selector de liga (masculina / femenina) encima del título de las páginas de liga */
-.selector-liga {
-    display: inline-flex;
-    gap: 0.25rem;
-    padding: 0.25rem;
-    margin-bottom: 0.75rem;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid var(--borde);
-    border-radius: 999px;
-}
-
-.selector-liga a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.35rem 0.85rem;
-    border-radius: 999px;
-    color: var(--texto-suave);
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background 0.2s, color 0.2s;
-}
-
-.selector-liga a:hover { color: var(--texto); }
-.selector-liga a[data-liga="masculina"][aria-current="page"] { background: rgba(56, 189, 248, 0.18); color: #e0f2fe; }
-.selector-liga a[data-liga="femenina"][aria-current="page"] { background: rgba(236, 72, 153, 0.18); color: #fce7f3; }
-.selector-liga a[data-liga="masculina"] .ico { color: var(--acento); }
-.selector-liga a[data-liga="femenina"] .ico { color: #f472b6; }
 
 .page-head h1 {
     display: flex;

@@ -154,14 +154,14 @@
             box-shadow: 0 12px 30px rgba(56, 189, 248, 0.4);
         }
 
-        /* Liga femenina: mismo botón, en rosa */
+        /* Liga femenina: mismo botón, en rojo */
         .btn-primary.btn-femenina {
-            background: linear-gradient(135deg, #f472b6, #ec4899);
-            box-shadow: 0 8px 20px rgba(236, 72, 153, 0.3);
+            background: linear-gradient(135deg, #f87171, #dc2626);
+            box-shadow: 0 8px 20px rgba(220, 38, 38, 0.3);
         }
 
         .btn-primary.btn-femenina:hover {
-            box-shadow: 0 12px 30px rgba(236, 72, 153, 0.4);
+            box-shadow: 0 12px 30px rgba(220, 38, 38, 0.4);
         }
 
         .btn-secondary {

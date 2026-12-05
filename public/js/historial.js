@@ -10,7 +10,6 @@
     let totalJornadas = 10;
 
     function init() {
-        pintarSelectorLiga();
         $('adminBadge').style.display = esAdmin() ? 'flex' : 'none';
         cargar();
     }
