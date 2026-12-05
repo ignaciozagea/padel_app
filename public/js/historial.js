@@ -2,13 +2,15 @@
 // Ligas archivadas: podio en la lista y, al pulsar una, la clasificación final y todos los resultados.
 // Lo que se ve es una copia fija de cómo terminó cada liga (nombres de ese momento).
     const API_URL = '/api/individual';
-    const url = action => `${API_URL}?action=${action}`;
+    const LIGA = ligaDeLaPagina();   // /masculina/historial o /femenina/historial
+    const url = action => `${API_URL}?action=${action}&liga=${LIGA}`;
     const $ = id => document.getElementById(id);
 
     let ligas = [];
     let totalJornadas = 10;
 
     function init() {
+        pintarSelectorLiga();
         $('adminBadge').style.display = esAdmin() ? 'flex' : 'none';
         cargar();
     }
@@ -167,7 +169,7 @@
         liga.clasificacion.forEach((j, i) => {
             lineas.push(`${medallas[i] || `${i + 1}.`} ${j.nombre} — *${j.puntos} pts* ${t('({pj} PJ, {pg} G)', { pj: j.pj, pg: j.pg })}`);
         });
-        lineas.push('', `👉 ${location.origin}/historial`);
+        lineas.push('', `👉 ${location.origin}/${LIGA}/historial`);
         compartirTexto(t('Compartir {nombre}', { nombre: liga.nombre }), lineas.join('\n'));
     }
 

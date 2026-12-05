@@ -66,7 +66,7 @@ test('el historial no cambia aunque después se renombre o se borre a un jugador
 test('sin nombre se usa uno con la fecha; las ligas se listan de la más reciente a la más antigua', async () => {
     const app = await ligaJugada();
     const r = await app.post('individual?action=archivarLiga', {});
-    assert.match(r.nombre, /^Liga \d{1,2}\/\d{1,2}\/\d{4}$/);
+    assert.match(r.nombre, /^Liga masculina \d{1,2}\/\d{1,2}\/\d{4}$/);
 
     await app.post('individual?action=generarJornada');
     const partido = (await estado(app)).partidos[0];

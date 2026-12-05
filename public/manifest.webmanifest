@@ -16,8 +16,7 @@
     { "src": "/img/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Clasificación", "short_name": "Clasificación", "url": "/clasificacion", "icons": [{ "src": "/img/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Calendario", "short_name": "Calendario", "url": "/calendario", "icons": [{ "src": "/img/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Historial", "short_name": "Historial", "url": "/historial", "icons": [{ "src": "/img/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Liga masculina", "short_name": "Masculina", "url": "/masculina/clasificacion", "icons": [{ "src": "/img/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Liga femenina", "short_name": "Femenina", "url": "/femenina/clasificacion", "icons": [{ "src": "/img/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

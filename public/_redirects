@@ -1,7 +1,19 @@
-# Direcciones antiguas: la liga (antes "liga individual") es ahora /clasificacion y /calendario; el torneo ya no existe
-/liga             /clasificacion  301
-/liga.html        /clasificacion  301
-/individual       /clasificacion  301
-/individual.html  /clasificacion  301
-/torneo           /      301
-/torneo.html      /      301
+# Dos ligas con las mismas páginas (public/ligas/): /masculina/... y /femenina/...
+/masculina                /masculina/clasificacion  301
+/femenina                 /femenina/clasificacion   301
+/masculina/*              /ligas/:splat             200
+/femenina/*               /ligas/:splat             200
+
+# Direcciones antiguas: la liga única es ahora la liga masculina; el torneo ya no existe
+/clasificacion            /masculina/clasificacion  301
+/clasificacion.html       /masculina/clasificacion  301
+/calendario               /masculina/calendario     301
+/calendario.html          /masculina/calendario     301
+/historial                /masculina/historial      301
+/historial.html           /masculina/historial      301
+/liga                     /masculina/clasificacion  301
+/liga.html                /masculina/clasificacion  301
+/individual               /masculina/clasificacion  301
+/individual.html          /masculina/clasificacion  301
+/torneo                   /                         301
+/torneo.html              /                         301
