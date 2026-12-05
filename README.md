@@ -14,7 +14,7 @@
 
 Aplicación web para llevar una **liga de pádel en la que las parejas cambian cada jornada**: cada jugador puntúa por su cuenta y, en cada grupo de 4 de la clasificación, el 1º y el 3º juegan contra el 2º y el 4º.
 
-> La web tiene cuatro páginas: la portada, **Clasificación** (`/clasificacion`: la tabla y, para el administrador, los jugadores), **Calendario** (`/calendario`: las jornadas con sus partidos y resultados y, para el administrador, generar, deshacer, archivar o resetear jornadas) e **Historial** (`/historial`: las ligas archivadas). La liga por parejas y el torneo se han quitado de la web; su API y sus datos se conservan en el servidor. Las direcciones antiguas `/liga`, `/individual` y `/torneo` redirigen (`public/_redirects`).
+> La web tiene cuatro páginas: la portada, **Clasificación** (`/clasificacion`: la tabla y, para el administrador, los jugadores), **Calendario** (`/calendario`: un botón por jornada, del 1 al 10, que muestra los partidos y resultados de esa jornada y, para el administrador, generar, deshacer, archivar o resetear jornadas) e **Historial** (`/historial`: las ligas archivadas). La liga por parejas y el torneo se han quitado de la web; su API y sus datos se conservan en el servidor. Las direcciones antiguas `/liga`, `/individual` y `/torneo` redirigen (`public/_redirects`).
 
 El frontend es HTML/CSS/JavaScript estático y el backend es una API serverless en **Cloudflare Pages Functions** con base de datos **Cloudflare D1** (SQLite).
 <br>

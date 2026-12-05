@@ -8,7 +8,7 @@
     let isAdmin = false;
     let estado = null;          // respuesta de getEstado
     const editando = new Set(); // ids de partidos con el formulario de resultado abierto
-    const jornadasAbiertas = new Map();
+    let jornadaVista = null;    // jornada elegida en los botones del calendario (null: la que está en juego)
 
     const url = action => `${API_URL}?action=${action}`;
     const $ = id => document.getElementById(id);
@@ -211,7 +211,7 @@
 
         const data = await enviarAccion(url('generarJornada'), {}, { ok: t('Jornada {n} generada', { n: siguiente }), error: t('Error al generar la jornada') });
         if (data) {
-            jornadasAbiertas.set(data.jornada, true);
+            jornadaVista = data.jornada;
             await cargar();
         }
     }
@@ -236,7 +236,7 @@
         const data = await enviarAccion(url('archivarLiga'), { nombre }, { error: t('Error al archivar') });
         if (data) {
             editando.clear();
-            jornadasAbiertas.clear();
+            jornadaVista = null;
             await cargar();
             notificar(t('«{nombre}» guardada en el historial', { nombre: data.nombre }));
         }
@@ -248,7 +248,7 @@
         })) return;
         if (await enviarAccion(url('resetIndividual'), {}, { ok: t('Liga reseteada'), error: t('Error al resetear') })) {
             editando.clear();
-            jornadasAbiertas.clear();
+            jornadaVista = null;
             await cargar();
         }
     }
@@ -355,32 +355,43 @@
             : '';
 
         const jornadas = partidosPorJornada();
-        // La jornada en juego primero; las anteriores debajo
-        for (const jornada of Object.keys(jornadas).map(Number).sort((a, b) => b - a)) {
-            const partidos = jornadas[jornada];
-            const jugados = partidos.filter(p => p.completado).length;
-            const abierta = jornadasAbiertas.has(jornada)
-                ? jornadasAbiertas.get(jornada)
-                : jornada === estado.jornadaActual;
-            html += `
-                <div class="jornada ${abierta ? '' : 'collapsed'}" data-jornada="${jornada}">
-                    <div class="jornada-header" onclick="toggleJornada(this)" role="button" tabindex="0" aria-expanded="${abierta}"
-                         onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleJornada(this); }">
-                        <span class="jornada-titulo">
-                            ${icono('calendario')} ${t('Jornada {n}', { n: jornada })}
-                            <span class="jornada-progreso">${t('{jugados}/{total} jugados', { jugados, total: partidos.length })}</span>
-                        </span>
-                        <span class="jornada-acciones">
-                            <button class="btn-ico" title="${t('Compartir jornada')}" aria-label="${t('Compartir la jornada {n}', { n: jornada })}"
-                                    onclick="event.stopPropagation(); compartirJornada(${jornada})">${icono('compartir')}</button>
-                            <span class="desplegar">${icono('desplegar')}</span>
-                        </span>
-                    </div>
-                    <div class="jornada-partidos">
-                        ${partidos.map(p => mostrarPartido(p)).join('')}
-                    </div>
-                </div>`;
+        if (!jornadas[jornadaVista]) jornadaVista = estado.jornadaActual;
+        const jornada = jornadaVista;
+
+        // Un botón por jornada (1 a 10): las jugadas, la que está en juego y las que aún no se han generado
+        const total = Math.max(estado.totalJornadas, ...Object.keys(jornadas).map(Number));
+        html += `<div class="selector-jornadas" role="tablist" aria-label="${t('Jornadas')}">`;
+        for (let n = 1; n <= total; n++) {
+            const ps = jornadas[n];
+            const clase = !ps ? 'futura'
+                : ps.every(p => p.completado) ? 'jugada'
+                : 'en-juego';
+            const titulo = !ps ? t('Jornada {n}: todavía no se ha generado', { n })
+                : clase === 'jugada' ? t('Jornada {n}: jugada', { n })
+                : t('Jornada {n}: en juego', { n });
+            html += `<button class="btn-jornada ${clase}" role="tab" aria-selected="${n === jornada}" title="${titulo}" aria-label="${titulo}"
+                        ${ps ? `onclick="verJornada(${n})"` : 'disabled'}>${n}</button>`;
         }
+        html += '</div>';
+
+        const partidos = jornadas[jornada];
+        const jugados = partidos.filter(p => p.completado).length;
+        html += `
+            <div class="jornada" data-jornada="${jornada}" role="tabpanel">
+                <div class="jornada-header">
+                    <span class="jornada-titulo">
+                        ${icono('calendario')} ${t('Jornada {n}', { n: jornada })}
+                        <span class="jornada-progreso">${t('{jugados}/{total} jugados', { jugados, total: partidos.length })}</span>
+                    </span>
+                    <span class="jornada-acciones">
+                        <button class="btn-ico" title="${t('Compartir jornada')}" aria-label="${t('Compartir la jornada {n}', { n: jornada })}"
+                                onclick="compartirJornada(${jornada})">${icono('compartir')}</button>
+                    </span>
+                </div>
+                <div class="jornada-partidos">
+                    ${partidos.map(p => mostrarPartido(p)).join('')}
+                </div>
+            </div>`;
         container.innerHTML = html;
         pintarZonasComentarios();
     }
@@ -683,11 +694,11 @@
     }
 
     // ==================== UTILIDADES ====================
-    window.toggleJornada = function(element) {
-        const jornada = element.parentElement;
-        const abierta = jornada.classList.toggle('collapsed') === false;
-        element.setAttribute('aria-expanded', String(abierta));
-        jornadasAbiertas.set(Number(jornada.dataset.jornada), abierta);
+    // Botones de jornada del calendario: muestran los partidos de la jornada elegida
+    window.verJornada = function(n) {
+        jornadaVista = n;
+        mostrarJornadas();
+        document.querySelector(`.btn-jornada[aria-selected="true"]`)?.focus();
     };
 
     window.moverJugador = moverJugador;
