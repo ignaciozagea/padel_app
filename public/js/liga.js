@@ -19,7 +19,6 @@
     // ==================== INICIALIZACIÓN ====================
     function init() {
         isAdmin = esAdmin();
-        pintarSelectorLiga();
         document.getElementById('adminPanel').style.display = isAdmin ? 'block' : 'none';
         document.getElementById('adminBadge').style.display = isAdmin ? 'flex' : 'none';
 

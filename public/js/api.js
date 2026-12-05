@@ -38,17 +38,6 @@ function ligaDeLaPagina() {
     return LIGAS.includes(primera) ? primera : 'masculina';
 }
 
-// Marca la liga actual en el selector de la cabecera; el otro enlace lleva a la misma página de la otra liga
-function pintarSelectorLiga() {
-    const liga = ligaDeLaPagina();
-    const pagina = location.pathname.split('/').filter(Boolean).pop()?.replace(/.html$/, '') || 'clasificacion';
-    document.querySelectorAll('.selector-liga [data-liga]').forEach(a => {
-        a.href = `/${a.dataset.liga}/${pagina}`;
-        if (a.dataset.liga === liga) a.setAttribute('aria-current', 'page');
-        else a.removeAttribute('aria-current');
-    });
-    document.body.dataset.liga = liga;
-}
 
 let avisoSinConexionMostrado = false;
 
